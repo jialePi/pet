@@ -713,6 +713,19 @@ progress {
   border-color: #d86c4d;
 }
 
+.partial-use label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 700;
+}
+
+.partial-use input {
+  min-width: 0;
+  padding: 0.65rem;
+  border: 1px solid #b9cabc;
+  border-radius: 8px;
+}
+
 .mission-card h2 {
   margin: 0.55rem 0;
 }

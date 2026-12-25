@@ -131,6 +131,7 @@ export function AddItems({
     | {
         drafts: InventoryItemDraft[];
         warnings: { name: string; message: string }[];
+        repeatedNames: string[];
       }
     | undefined
   >();
@@ -151,12 +152,17 @@ export function AddItems({
     if (!entries.length || !entries.every(isValidDraft)) return;
     // Check the whole selection before committing even the first item.
     const drafts = entries.map((item) => ({ ...item, name: item.name.trim() }));
+    const names = new Set<string>();
+    const repeated = new Map<string, string>();
     const warnings = drafts.flatMap((item) => {
+      const key = item.name.toLowerCase().replace(/\s+/g, " ");
+      if (names.has(key)) repeated.set(key, item.name);
+      names.add(key);
       const result = evaluatePurchaseGuard({ draft: item, activeItems: items });
       return result.blocked ? [{ name: item.name, message: result.message }] : [];
     });
-    if (warnings.length) {
-      setGuard({ drafts, warnings });
+    if (warnings.length || repeated.size) {
+      setGuard({ drafts, warnings, repeatedNames: [...repeated.values()] });
       return;
     }
     addReviewed(drafts);
@@ -397,21 +403,34 @@ export function AddItems({
             <ShieldAlert aria-hidden="true" />
           </div>
           <div>
-            <span className="eyebrow">Before buying</span>
-            <h2>Pause. This could become waste.</h2>
+            <span className="eyebrow">Review before adding</span>
+            <h2>{guard.warnings.length ? "Pause. This could become waste." : "Check repeated items"}</h2>
+            {guard.repeatedNames.length > 0 && (
+              <p>
+                Check repeated entries for {guard.repeatedNames.join(", ")}.
+                Reject extra rows below or confirm to keep every row.
+              </p>
+            )}
             {guard.warnings.map((warning, index) => (
               <p key={index}><strong>{warning.name}</strong> — {warning.message}</p>
             ))}
-            <p className="privacy-note">
-              Safer path: use, freeze, share, reduce, or check what is already
-              there. Buying anyway is allowed, but it is recorded as an override.
-            </p>
+            {guard.warnings.length > 0 && (
+              <p className="privacy-note">
+                Review your current inventory first. Buying anyway records an override.
+              </p>
+            )}
             <div className="action-row">
-              <button className="primary" onClick={() => onNavigate("inventory")}>
-                Open inventory
-              </button>
+              {guard.warnings.length > 0 && (
+                <button className="primary" onClick={() => onNavigate("inventory")}>
+                  Open inventory
+                </button>
+              )}
               <button className="override-button" onClick={overrideGuardAdd}>
-                {guard.drafts.length > 1 ? `Add all ${guard.drafts.length} items anyway` : "Buy anyway"}
+                {guard.warnings.length === 0
+                  ? `Keep all ${guard.drafts.length} items`
+                  : guard.drafts.length > 1
+                    ? `Add all ${guard.drafts.length} items anyway`
+                    : "Buy anyway"}
               </button>
               <button onClick={() => setGuard(undefined)}>Cancel</button>
             </div>

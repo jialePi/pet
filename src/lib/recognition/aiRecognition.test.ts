@@ -28,6 +28,29 @@ function candidate(
 }
 
 describe("AI recognition normalization", () => {
+  it.each([
+    [0.25, "Mango 0.25kg"],
+    [0.75, "Mango 0.75kg 0.75 @ $3.00"],
+    [1.5, "Mango Qty: 1.5 kg"],
+    [1.25, "Mango x 1,25 kg"],
+    [0.5, "Mango"],
+  ] as const)("preserves a recognized %s kg without rounding or extracting a false count", (quantity, rawText) => {
+    const [food] = normalizeRecognizedCandidates([
+      candidate({ proposedName: "Mango", proposedQuantity: quantity, proposedUnit: "kg", rawText }),
+    ], "receipt");
+    expect(food.proposedQuantity).toBe(quantity);
+    expect(food.proposedUnit).toBe("kg");
+  });
+
+  it("keeps a fractional package size separate from an explicit whole count", () => {
+    const [milk] = normalizeRecognizedCandidates([
+      candidate({ proposedName: "Milk", rawText: "Milk 2 x 0.5L", proposedQuantity: 2 }),
+    ], "receipt");
+    expect(milk.proposedQuantity).toBe(2);
+    expect(milk.proposedUnit).toBe("item");
+    expect(milk.notes).toContain("0.5l each");
+  });
+
   it("uses a detected litre package size when AI reports the unit as item", () => {
     const [milk] = normalizeRecognizedCandidates(
       [

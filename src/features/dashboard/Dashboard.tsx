@@ -22,6 +22,7 @@ import type {
 import type { View } from "../../app/types";
 import { remoteAiEnabled } from "../../app/demoConfig";
 import { daysUntil } from "../../lib/dates/dates";
+import { isPositiveQuantity } from "../../lib/storage/inventoryUsage";
 import type {
   AiDailyPlanError,
   AiDailyPlanResponse,
@@ -771,7 +772,17 @@ export function MissionCardView({
 }) {
   const primaryAction = mission.primaryActionType;
   const secondaryAction = mission.secondaryActionType;
-  const partialQuantity = Math.min(1, item.quantity);
+  const [amount, setAmount] = useState<string>();
+  const partialQuantity = Number(amount);
+  const canUseSome = isPositiveQuantity(partialQuantity) && partialQuantity < item.quantity;
+
+  function chooseAction(type: FoodActionType, note?: string) {
+    if (type === "partially_used") {
+      setAmount("");
+      return;
+    }
+    onRecordAction(item, type, undefined, note);
+  }
 
   return (
     <article className={`mission-card ${mission.urgencyLabel.toLowerCase()}`}>
@@ -788,46 +799,68 @@ export function MissionCardView({
       <p className="mission-impact">
         <strong>Impact:</strong> {getMissionImpact(mission)}
       </p>
-      <div className="action-row">
-        <button
-          className="primary"
-          onClick={() =>
-            onRecordAction(
-              item,
-              primaryAction,
-              primaryAction === "partially_used" ? partialQuantity : undefined,
-              primaryAction === "partially_used"
-                ? "Lightweight check-in: used some, not exact tracking."
-                : primaryAction === "checked"
-                  ? "Checked quality/date; inventory remains active."
-                  : undefined,
-            )
-          }
+      {amount !== undefined ? (
+        <form
+          className="partial-use"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!canUseSome) return;
+            onRecordAction(item, "partially_used", partialQuantity, "Recorded partial use from mission.");
+            setAmount(undefined);
+          }}
         >
-          <Check aria-hidden="true" /> {mission.primaryActionLabel}
-        </button>
-        {primaryAction === "partially_used" && (
-          <button onClick={() => onRecordAction(item, "used", undefined, "Marked finished from mission.")}>
-            Finished
-          </button>
-        )}
-        {mission.secondaryActionLabel && secondaryAction && (
+          <label>
+            Amount used ({item.unit})
+            <input
+              type="number"
+              min="0"
+              max={item.quantity}
+              step="any"
+              required
+              autoFocus
+              value={amount}
+              aria-invalid={!!amount && !canUseSome}
+              onChange={(event) => setAmount(event.currentTarget.value)}
+            />
+          </label>
+          <small>
+            Enter more than 0 and less than {item.quantity} {item.unit}.
+          </small>
+          <div className="action-row">
+            <button className="primary" type="submit" disabled={!canUseSome}>
+              Confirm amount
+            </button>
+            <button type="button" onClick={() => setAmount(undefined)}>Cancel</button>
+          </div>
+        </form>
+      ) : (
+        <div className="action-row">
           <button
-            onClick={() =>
-              onRecordAction(
-                item,
-                secondaryAction,
-                secondaryAction === "partially_used" ? partialQuantity : undefined,
-                secondaryAction === "frozen"
-                  ? "Fallback rescue: no time to cook, so frozen."
-                  : "Used some instead of freezing.",
-              )
-            }
+            className="primary"
+            onClick={() => chooseAction(
+              primaryAction,
+              primaryAction === "checked" ? "Checked quality/date; inventory remains active." : undefined,
+            )}
           >
-            {mission.secondaryActionLabel}
+            <Check aria-hidden="true" /> {mission.primaryActionLabel}
           </button>
-        )}
-      </div>
+          {(primaryAction === "partially_used" || secondaryAction === "partially_used") && (
+            <button onClick={() => chooseAction("used", "Marked finished from mission.")}>
+              Finished
+            </button>
+          )}
+          {mission.secondaryActionLabel && secondaryAction && (
+            <button
+              onClick={() => chooseAction(
+                secondaryAction,
+                secondaryAction === "frozen" ? "Fallback rescue: no time to cook, so frozen." : undefined,
+              )}
+            >
+              {mission.secondaryActionLabel}
+            </button>
+          )}
+        </div>
+      )}
     </article>
   );
 }

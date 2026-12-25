@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dashboard, MissionCardView } from "./Dashboard";
+import { applyInventoryAction } from "../../lib/storage/inventoryUsage";
 import type { InventoryItem, MissionCard, PetState } from "../../types/domain";
 
 const item: InventoryItem = {
@@ -54,26 +55,63 @@ describe("MissionCardView", () => {
     vi.restoreAllMocks();
   });
 
-  it("calls partial usage from the primary button", async () => {
+  it.each([0.5, 1, 2.5])("keeps a positive remainder when using some of %s kg", async (quantity) => {
     const user = userEvent.setup();
+    const food: InventoryItem = { ...item, quantity, unit: "kg" };
     const onRecordAction = vi.fn();
-
-    render(
-      <MissionCardView
-        mission={mission}
-        item={item}
-        onRecordAction={onRecordAction}
-      />,
-    );
+    render(<MissionCardView mission={mission} item={food} onRecordAction={onRecordAction} />);
 
     await user.click(screen.getByRole("button", { name: "Used some" }));
+    const input = screen.getByLabelText("Amount used (kg)");
+    const confirm = screen.getByRole("button", { name: "Confirm amount" });
+    expect(confirm).toBeDisabled();
+    for (const invalid of ["0", "-1", String(quantity), "99"]) {
+      await user.clear(input);
+      await user.type(input, invalid);
+      expect(confirm).toBeDisabled();
+      await user.click(confirm);
+    }
+    expect(onRecordAction).not.toHaveBeenCalled();
+    await user.clear(input);
+    await user.type(input, "0.2");
+    await user.click(confirm);
 
-    expect(onRecordAction).toHaveBeenCalledWith(
-      item,
-      "partially_used",
-      1,
-      "Lightweight check-in: used some, not exact tracking.",
-    );
+    expect(onRecordAction).toHaveBeenCalledTimes(1);
+    expect(onRecordAction).toHaveBeenCalledWith(food, "partially_used", 0.2, expect.any(String));
+    const [snapshot, type, used] = onRecordAction.mock.calls[0];
+    expect(applyInventoryAction(snapshot, type, used).item).toMatchObject({
+      status: "active", quantity: quantity - 0.2,
+    });
+  });
+
+  it("can cancel partial use and explicitly finish the last item", async () => {
+    const user = userEvent.setup();
+    const onRecordAction = vi.fn();
+    render(<MissionCardView mission={mission} item={item} onRecordAction={onRecordAction} />);
+    await user.click(screen.getByRole("button", { name: "Used some" }));
+    await user.type(screen.getByLabelText("Amount used (bag)"), "0.3");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onRecordAction).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Finished" }));
+    expect(onRecordAction).toHaveBeenCalledWith(item, "used", undefined, expect.any(String));
+  });
+
+  it("asks for a quantity when using some instead of freezing", async () => {
+    const user = userEvent.setup();
+    const onRecordAction = vi.fn();
+    const alternative: MissionCard = {
+      ...mission,
+      primaryActionType: "frozen",
+      primaryActionLabel: "Frozen",
+      secondaryActionType: "partially_used",
+      secondaryActionLabel: "Used some instead",
+    };
+    render(<MissionCardView mission={alternative} item={item} onRecordAction={onRecordAction} />);
+    await user.click(screen.getByRole("button", { name: "Used some instead" }));
+    expect(onRecordAction).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Amount used (bag)"), "0.25");
+    await user.click(screen.getByRole("button", { name: "Confirm amount" }));
+    expect(onRecordAction).toHaveBeenCalledWith(item, "partially_used", 0.25, expect.any(String));
   });
 
   it("calls frozen action from the secondary button", async () => {

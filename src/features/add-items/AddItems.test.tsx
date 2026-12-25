@@ -187,6 +187,27 @@ describe("AddItems", () => {
     expect(onNavigate).toHaveBeenCalledWith("dashboard");
   });
 
+  it("reviews repeated names within one receipt without a purchase penalty", async () => {
+    const user = userEvent.setup();
+    const onAdd = vi.fn();
+    const onRecord = vi.fn();
+    render(<AddItems items={[]} onAdd={onAdd} onNavigate={vi.fn()} onRecordPurchaseDecision={onRecord} />);
+    await user.click(screen.getByRole("button", { name: /Mock receipt/ }));
+    const yogurt = within(screen.getByRole("article", { name: "Greek yogurt candidate" }));
+    await user.clear(yogurt.getByLabelText("Name"));
+    await user.type(yogurt.getByLabelText("Name"), " spinach  ");
+    const confirm = screen.getByRole("button", { name: "Confirm all active candidates" });
+    await user.click(confirm);
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/spinach/i);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onAdd).not.toHaveBeenCalled();
+    await user.click(confirm);
+    await user.click(screen.getByRole("button", { name: /Keep all 2 items/ }));
+    expect(onAdd).toHaveBeenCalledTimes(2);
+    expect(onRecord).not.toHaveBeenCalled();
+  });
+
   it("batch confirms only active candidates", async () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();

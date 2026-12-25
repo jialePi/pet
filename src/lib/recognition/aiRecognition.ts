@@ -197,7 +197,7 @@ function normalizeQuantityAndUnit(candidate: RecognitionCandidate): QuantityAndU
   }
 
   return {
-    quantity: Math.max(1, Math.round(candidate.proposedQuantity ?? 1)),
+    quantity: candidate.proposedQuantity ?? 1,
     unit: proposedUnit,
     notes,
   };
@@ -221,15 +221,15 @@ function extractPackageMeasure(text: string): PackageMeasure | undefined {
 
 function extractPurchasedCount(text: string): number | undefined {
   const countBeforePackageMeasure = text.match(
-    /\b(\d+)\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)\b/i,
+    /(?:^|[^\w.,])(\d+)\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)\b/i,
   );
   const packageCount = parsePositiveInteger(countBeforePackageMeasure?.[1]);
   if (packageCount !== undefined) return packageCount;
 
   const patterns = [
-    /\b(\d+)\s+(?:at|@)\s+\$?\d/i,
-    /\b(?:qty|quantity)\s*[:x]?\s*(\d+)\b/i,
-    /\bx\s*(\d+)\b/i,
+    /(?:^|[^\w.,])(\d+)\s+(?:at|@)\s+\$?\d/i,
+    /\b(?:qty|quantity)\s*[:x]?\s*(\d+)\b(?![.,]\d)/i,
+    /\bx\s*(\d+)\b(?![.,]\d)/i,
   ];
 
   for (const pattern of patterns) {
