@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { InventoryItem } from "../../types/domain";
+import type { FoodAction, InventoryItem } from "../../types/domain";
 import { calculatePetState, initialPetState } from "./petState";
 
 const urgentItem: InventoryItem = {
@@ -19,6 +19,57 @@ const urgentItem: InventoryItem = {
 };
 
 describe("pet state", () => {
+  const today = "2026-07-10";
+  const tomorrow = "2026-07-11";
+  const action = (id: string, day: string, type: FoodAction["type"]): FoodAction => ({
+    id, itemId: urgentItem.id, type, quantity: 1, unit: "bag", occurredAt: `${day}T10:00:00.000Z`,
+  });
+
+  it("keeps the streak stable across Next day, Reset to real today and reload", () => {
+    const actions = [action("first", today, "used"), action("second", tomorrow, "shared")];
+    let current = initialPetState();
+    for (const day of [today, tomorrow, today, tomorrow, today]) {
+      current = calculatePetState({ current, actions, items: [], today: day });
+      current = JSON.parse(JSON.stringify(current));
+    }
+    expect(current.streakDays).toBe(2);
+    expect(current.lastStreakDate).toBe(tomorrow);
+    expect(current.health).toBe(86);
+  });
+
+  it("charges an urgent pantry once per day even after resetting the demo date", () => {
+    const pantry = { items: [urgentItem], actions: [] };
+    let current = initialPetState();
+    for (const day of [today, tomorrow, today, tomorrow]) {
+      current = calculatePetState({ ...pantry, current, today: day });
+    }
+    expect(current.mood).toBe(54);
+    expect(current.health).toBe(65);
+    expect(current.lastRiskPenaltyDate).toBe(tomorrow);
+  });
+
+  it("does not revive an old streak after a penalty, but credits a new rescue on the penalty day", () => {
+    const actions = [action("first", today, "used")];
+    const first = calculatePetState({ current: initialPetState(), today, actions, items: [] });
+    const missed = calculatePetState({ current: first, today: tomorrow, actions, items: [urgentItem] });
+    expect(missed.streakDays).toBe(0);
+    const back = calculatePetState({ current: missed, today, actions, items: [urgentItem] });
+    expect(back.streakDays).toBe(0);
+    actions.push(action("next", tomorrow, "used"));
+    const rescued = calculatePetState({ current: back, today: tomorrow, items: [], actions });
+    expect(rescued.streakDays).toBe(1);
+    expect(rescued.lastStreakDate).toBe(tomorrow);
+  });
+
+  it("does not reapply a saved action after the 200th action", () => {
+    const actions = [action("old", today, "discarded"),
+      ...Array.from({ length: 200 }, (_, i) => action(String(i), today, "checked"))];
+    const current = calculatePetState({ current: initialPetState(), today, actions, items: [] });
+    expect(current.health).toBe(60);
+    const next = calculatePetState({ current, today, actions, items: [] });
+    expect(next.health).toBe(current.health);
+  });
+
   it("increases pet state when a plan action is completed", () => {
     const start = initialPetState("2026-07-10T00:00:00.000Z");
     const next = calculatePetState({

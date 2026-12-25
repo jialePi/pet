@@ -89,9 +89,6 @@ export function calculatePetState(input: PetStateInput): PetState {
     action.occurredAt.startsWith(input.today),
   );
   const scoredActionIds = new Set(input.current.lastScoredActionIds ?? []);
-  const unscoredActionsToday = actionsToday.filter(
-    (action) => !scoredActionIds.has(action.id),
-  );
   const highRiskItems = input.items.filter((item) => {
     const risk = getRiskLevel(item, input.today);
     return (
@@ -105,7 +102,9 @@ export function calculatePetState(input: PetStateInput): PetState {
   let energy = input.current.energy;
   let trust = input.current.trust;
 
-  for (const action of unscoredActionsToday) {
+  for (const action of actionsToday) {
+    if (scoredActionIds.has(action.id)) continue;
+    scoredActionIds.add(action.id);
     const effect = actionEffects[action.type];
     health += effect.health ?? 0;
     mood += effect.mood ?? 0;
@@ -127,7 +126,15 @@ export function calculatePetState(input: PetStateInput): PetState {
       "quantity_adjusted",
     ].includes(action.type),
   );
+  // Demo dates can go backwards. Rebuild the display for that day, but don't
+  // replay daily rewards or penalties from before the latest scored date.
+  const revisiting =
+    input.today < (input.current.lastRiskPenaltyDate ?? "") ||
+    input.today < (input.current.lastStreakDate ?? "");
+  const earnsStreak =
+    !revisiting && rescueActionToday && input.current.lastStreakDate !== input.today;
   const shouldApplyRiskPenalty =
+    !revisiting &&
     highRiskItems.length > 0 &&
     !engagedToday &&
     input.current.lastRiskPenaltyDate !== input.today;
@@ -146,33 +153,19 @@ export function calculatePetState(input: PetStateInput): PetState {
     health -= Math.min(pastSuggestedCount * 5, 15);
   }
 
-  const nextStreak = rescueActionToday
-    ? input.current.lastStreakDate === input.today
-      ? input.current.streakDays
-      : input.current.streakDays + 1
-    : engagedToday || highRiskItems.length === 0
-      ? input.current.streakDays
-      : 0;
-
   const next = {
     ...input.current,
     health: clamp(health),
     mood: clamp(mood),
     energy: clamp(energy),
     trust: clamp(trust),
-    streakDays: nextStreak,
+    streakDays: shouldApplyRiskPenalty ? 0 : input.current.streakDays + Number(earnsStreak),
     lastUpdatedAt: new Date().toISOString(),
-    lastScoredActionIds: [
-      ...new Set([
-        ...(input.current.lastScoredActionIds ?? []),
-        ...unscoredActionsToday.map((action) => action.id),
-      ]),
-    ].slice(-200),
-    lastStreakDate: rescueActionToday
-      ? input.today
-      : engagedToday || highRiskItems.length === 0
-        ? input.current.lastStreakDate
-        : undefined,
+    // The pantry retains all actions. Evicting IDs lets older actions score again.
+    lastScoredActionIds: [...scoredActionIds],
+    lastStreakDate: shouldApplyRiskPenalty
+      ? undefined
+      : earnsStreak ? input.today : input.current.lastStreakDate,
     lastRiskPenaltyDate: shouldApplyRiskPenalty
       ? input.today
       : input.current.lastRiskPenaltyDate,
