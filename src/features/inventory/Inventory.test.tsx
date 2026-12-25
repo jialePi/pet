@@ -96,6 +96,24 @@ describe("Inventory", () => {
     expect(within(visibleItems[1]).getByText("Rice")).toBeInTheDocument();
   });
 
+  it("keeps the editor open until a positive quantity is saved", async () => {
+    const user = userEvent.setup();
+    const onUpdateItem = vi.fn();
+    renderInventory({ onUpdateItem });
+    const item = within(screen.getByRole("article", { name: "Spinach inventory item" }));
+    await user.click(item.getByRole("button", { name: "Edit" }));
+    const amount = item.getByLabelText("Quantity");
+    const save = item.getByRole("button", { name: "Save" });
+    await user.clear(amount);
+    await user.click(save);
+    expect(onUpdateItem).not.toHaveBeenCalled();
+    expect(save).toBeDisabled();
+    await user.type(amount, "0.75");
+    expect(amount).toBeValid();
+    await user.click(save);
+    expect(onUpdateItem).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ quantity: 0.75 }));
+  });
+
   it("saves edited item fields", async () => {
     const user = userEvent.setup();
     const onUpdateItem = vi.fn();

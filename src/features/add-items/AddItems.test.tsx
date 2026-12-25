@@ -25,6 +25,75 @@ describe("AddItems", () => {
     vi.restoreAllMocks();
   });
 
+  it("keeps empty and nonpositive quantities out of manual adds and accepts fractional weights", async () => {
+    const user = userEvent.setup();
+    const onAdd = vi.fn();
+    const onNavigate = vi.fn();
+    render(<AddItems items={[]} onAdd={onAdd} onNavigate={onNavigate} onRecordPurchaseDecision={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "Beans");
+    await user.selectOptions(screen.getByLabelText("Unit"), "kg");
+    const amount = screen.getByLabelText("Quantity");
+    const add = screen.getByRole("button", { name: "Add food" });
+    for (const value of ["", "0", "-1"]) {
+      fireEvent.change(amount, { target: { value } });
+      await user.click(add);
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(onNavigate).not.toHaveBeenCalled();
+      expect(amount).toHaveAttribute("aria-invalid", "true");
+    }
+    await user.clear(amount);
+    await user.type(amount, "0.25");
+    expect(amount).toBeValid();
+    await user.click(add);
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ quantity: 0.25, unit: "kg" }));
+  });
+
+  it("lets a user fix or reject an invalid candidate before adding any of the batch", async () => {
+    const user = userEvent.setup();
+    const onAdd = vi.fn();
+    const onNavigate = vi.fn();
+    render(<AddItems items={[]} onAdd={onAdd} onNavigate={onNavigate} onRecordPurchaseDecision={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /Mock receipt/ }));
+    const yogurt = within(screen.getByRole("article", { name: "Greek yogurt candidate" }));
+    const qty = yogurt.getByLabelText("Quantity");
+    await user.clear(qty);
+    const all = screen.getByRole("button", { name: "Confirm all active candidates" });
+    await user.click(yogurt.getByRole("button", { name: "Confirm Greek yogurt candidate" }));
+    await user.click(all);
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(onNavigate).not.toHaveBeenCalled();
+    await user.type(qty, "0.5");
+    expect(all).toBeEnabled();
+    await user.clear(yogurt.getByLabelText("Name"));
+    expect(all).toBeDisabled();
+    await user.click(yogurt.getByRole("button", { name: /Reject/ }));
+    await user.click(all);
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: "Spinach" }));
+  });
+
+  it("does not write earlier candidates before a later purchase warning is resolved", async () => {
+    const user = userEvent.setup();
+    const onAdd = vi.fn();
+    const onRecord = vi.fn();
+    const existing = { ...bananas, name: "Greek yogurt" };
+    render(<AddItems items={[existing]} onAdd={onAdd} onNavigate={vi.fn()} onRecordPurchaseDecision={onRecord} />);
+    await user.click(screen.getByRole("button", { name: /Mock receipt/ }));
+    const all = screen.getByRole("button", { name: "Confirm all active candidates" });
+    await user.click(all);
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Greek yogurt/);
+    const yogurt = within(screen.getByRole("article", { name: "Greek yogurt candidate" }));
+    await user.clear(yogurt.getByLabelText("Quantity"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.type(yogurt.getByLabelText("Quantity"), "0.5");
+    await user.click(all);
+    await user.click(within(screen.getByRole("alert")).getByRole("button", { name: /anyway/i }));
+    expect(onAdd).toHaveBeenCalledTimes(2);
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: "Greek yogurt", quantity: 0.5 }));
+    expect(onRecord).toHaveBeenCalledTimes(1);
+  });
+
   it("shows purchase guard for duplicate active items before adding", async () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();

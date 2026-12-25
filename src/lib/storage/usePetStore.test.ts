@@ -18,6 +18,59 @@ describe("usePetStore state transitions", () => {
     usePetStore.getState().resetDemo();
   });
 
+  it("rejects invalid adds, edits and partial uses without recording rewards or activity", () => {
+    const before = usePetStore.getState();
+    const milk = before.items[0];
+    for (const quantity of [0, -1, NaN, Infinity]) {
+      before.addManualItem({ ...manualDraft, quantity });
+      before.updateInventoryItem(milk, { name: "Changed", quantity });
+      before.recordAction(milk, "partially_used", quantity);
+    }
+    before.recordAction(milk, "partially_used");
+    expect(usePetStore.getState()).toBe(before);
+  });
+
+  it("uses the current quantity and metadata when an old view submits another partial use", () => {
+    usePetStore.getState().addManualItem({ ...manualDraft, quantity: 1.25 });
+    const { items: [milk], recordAction, updateInventoryItem } = usePetStore.getState();
+    updateInventoryItem(milk, { name: "Fresh milk" });
+    recordAction(milk, "partially_used", 0.25);
+    recordAction(milk, "partially_used", 0.5);
+    expect(usePetStore.getState().items[0]).toMatchObject({
+      name: "Fresh milk", quantity: 0.5, status: "active",
+    });
+    recordAction(milk, "partially_used", 1);
+    expect(usePetStore.getState().items[0]).toMatchObject({ quantity: 0, status: "used" });
+    expect(usePetStore.getState().actions[0]).toMatchObject({ quantity: 0.5, type: "used" });
+  });
+
+  it.each(["used", "discarded", "shared"] as const)("does not restore %s food via stale actions", (type) => {
+    const { items: [item], recordAction } = usePetStore.getState();
+    recordAction(item, type);
+    const done = usePetStore.getState();
+    recordAction(item, "partially_used", 0.25);
+    recordAction(item, "frozen");
+    recordAction(item, type);
+    expect(usePetStore.getState()).toBe(done);
+  });
+
+  it("ignores stale actions and edits after clearing inventory", () => {
+    const before = usePetStore.getState();
+    before.clearAll();
+    const cleared = usePetStore.getState();
+    before.recordAction(before.items[0], "used");
+    before.updateInventoryItem(before.items[0], { quantity: 2 });
+    expect(usePetStore.getState()).toBe(cleared);
+  });
+
+  it("does not restore the previous amount when a stale edit follows partial use", () => {
+    const { items: [item], recordAction, updateInventoryItem } = usePetStore.getState();
+    recordAction(item, "partially_used", 0.25);
+    const afterUse = usePetStore.getState();
+    updateInventoryItem(item, { name: "Old draft", quantity: item.quantity });
+    expect(usePetStore.getState()).toBe(afterUse);
+  });
+
   it("adds an item without claiming a pet score that did not happen", () => {
     const startTrust = usePetStore.getState().pet.trust;
 

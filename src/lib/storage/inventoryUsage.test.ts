@@ -19,12 +19,27 @@ const milk: InventoryItem = {
 };
 
 describe("inventory usage", () => {
+  it("treats invalid or missing partial quantities as no use", () => {
+    for (const amount of [undefined, 0, -2, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const result = applyInventoryAction(milk, "partially_used", amount);
+      expect(result.actionQuantity).toBe(0);
+      expect(result.item).toBe(milk);
+    }
+  });
+
   it("keeps an item active when only part of it is used", () => {
     const result = applyInventoryAction(milk, "partially_used", 1);
 
     expect(result.actionQuantity).toBe(1);
     expect(result.item.quantity).toBe(2);
     expect(result.item.status).toBe("active");
+  });
+
+  it("finishes a decimal quantity without leaving floating-point residue", () => {
+    const first = applyInventoryAction({ ...milk, quantity: 0.4 }, "partially_used", 0.1);
+    expect(first.item.quantity).toBe(0.3);
+    const last = applyInventoryAction(first.item, "partially_used", 0.3);
+    expect(last.item).toMatchObject({ quantity: 0, status: "used" });
   });
 
   it("marks an item used when the requested amount consumes the remainder", () => {

@@ -13,13 +13,14 @@ import type {
   InventoryItem,
   InventoryItemDraft,
   PurchaseDecisionType,
-  PurchaseGuardResult,
   QuantityUnit,
   RecognitionCandidate,
   StorageLocation,
 } from "../../types/domain";
 import type { View } from "../../app/types";
 import { remoteAiEnabled } from "../../app/demoConfig";
+import { QuantityInput } from "../../components/ui/QuantityInput";
+import { isValidDraft } from "../../lib/storage/inventoryUsage";
 import {
   mockPhotoCandidates,
   mockReceiptCandidates,
@@ -128,32 +129,37 @@ export function AddItems({
   );
   const [guard, setGuard] = useState<
     | {
-        result: Extract<PurchaseGuardResult, { blocked: true }>;
-        draft: InventoryItemDraft;
+        drafts: InventoryItemDraft[];
+        warnings: { name: string; message: string }[];
       }
     | undefined
   >();
+  const candidates = getVisibleCandidates(mockMode, aiCandidates).map((candidate, index) => ({
+    candidate,
+    draft: candidateDrafts[index] ?? candidateToDraft(candidate),
+    rejected: rejectedCandidateIds.has(candidate.id),
+  }));
+  const activeDrafts = candidates.filter((row) => !row.rejected).map((row) => row.draft);
 
-  function guardedAdd(
-    nextDraft: InventoryItemDraft,
-    override = false,
-    options: { navigate: boolean } = { navigate: true },
-  ) {
-    if (!override) {
-      const result = evaluatePurchaseGuard({
-        draft: nextDraft,
-        activeItems: items,
-      });
-      if (result.blocked) {
-        setGuard({ result, draft: nextDraft });
-        return;
-      }
-    }
-    onAdd(nextDraft);
+  function addReviewed(drafts: InventoryItemDraft[]) {
+    for (const item of drafts) onAdd(item);
     setGuard(undefined);
-    if (options.navigate) {
-      onNavigate("dashboard");
+    onNavigate("dashboard");
+  }
+
+  function guardedAdd(entries: InventoryItemDraft[]) {
+    if (!entries.length || !entries.every(isValidDraft)) return;
+    // Check the whole selection before committing even the first item.
+    const drafts = entries.map((item) => ({ ...item, name: item.name.trim() }));
+    const warnings = drafts.flatMap((item) => {
+      const result = evaluatePurchaseGuard({ draft: item, activeItems: items });
+      return result.blocked ? [{ name: item.name, message: result.message }] : [];
+    });
+    if (warnings.length) {
+      setGuard({ drafts, warnings });
+      return;
     }
+    addReviewed(drafts);
     return true;
   }
 
@@ -185,22 +191,21 @@ export function AddItems({
   }
 
   function submit() {
-    if (!draft.name.trim()) return;
-    const nextDraft = { ...draft, name: draft.name.trim() };
-    const added = guardedAdd(nextDraft);
-    if (added) {
+    if (guardedAdd([draft])) {
       setDraft({ ...draft, name: "", quantity: 1 });
     }
   }
 
   function overrideGuardAdd() {
     if (!guard) return;
-    onRecordPurchaseDecision({
-      itemName: guard.draft.name,
-      decision: "bought_anyway",
-      reason: guard.result.message,
-    });
-    guardedAdd(guard.draft, true);
+    for (const warning of guard.warnings) {
+      onRecordPurchaseDecision({
+        itemName: warning.name,
+        decision: "bought_anyway",
+        reason: warning.message,
+      });
+    }
+    addReviewed(guard.drafts);
   }
 
   function loadCandidates(mode: "receipt" | "photo") {
@@ -283,26 +288,12 @@ export function AddItems({
   }
 
   function rejectCandidate(candidateId: string) {
+    setGuard(undefined);
     setRejectedCandidateIds((current) => new Set(current).add(candidateId));
   }
 
-  function confirmAllCandidates(candidates: RecognitionCandidate[]) {
-    for (const [index, candidate] of candidates.entries()) {
-      if (rejectedCandidateIds.has(candidate.id)) continue;
-      const candidateDraft = candidateDrafts[index];
-      if (!candidateDraft?.name.trim()) continue;
-      const added = guardedAdd(
-        { ...candidateDraft, name: candidateDraft.name.trim() },
-        false,
-        { navigate: false },
-      );
-      if (!added) return;
-    }
-    onNavigate("dashboard");
-  }
-
   return (
-    <section className="add-layout">
+    <section className="add-layout" onChangeCapture={() => guard && setGuard(undefined)}>
       <div className="section-heading">
         <div>
           <span className="eyebrow">Prevent waste before it starts</span>
@@ -346,12 +337,13 @@ export function AddItems({
                 resolved={resolvedShoppingIds.has(result.id)}
                 onResolve={(decision) => recordShoppingDecision(result, decision)}
                 onAddAnyway={() => {
+                  if (!isValidDraft(result.draft)) return;
                   onRecordPurchaseDecision({
                     itemName: result.draft.name,
                     decision: result.decision === "ok" ? "approved" : "bought_anyway",
                     reason: result.message,
                   });
-                  guardedAdd(result.draft, true);
+                  addReviewed([result.draft]);
                 }}
                 onReviewInventory={() => {
                   recordShoppingDecision(result, "checked_inventory");
@@ -407,7 +399,9 @@ export function AddItems({
           <div>
             <span className="eyebrow">Before buying</span>
             <h2>Pause. This could become waste.</h2>
-            <p>{guard.result.message}</p>
+            {guard.warnings.map((warning, index) => (
+              <p key={index}><strong>{warning.name}</strong> — {warning.message}</p>
+            ))}
             <p className="privacy-note">
               Safer path: use, freeze, share, reduce, or check what is already
               there. Buying anyway is allowed, but it is recorded as an override.
@@ -417,7 +411,7 @@ export function AddItems({
                 Open inventory
               </button>
               <button className="override-button" onClick={overrideGuardAdd}>
-                Buy anyway
+                {guard.drafts.length > 1 ? `Add all ${guard.drafts.length} items anyway` : "Buy anyway"}
               </button>
               <button onClick={() => setGuard(undefined)}>Cancel</button>
             </div>
@@ -432,30 +426,23 @@ export function AddItems({
             Review every AI or OCR suggestion before adding it. Suggested dates are planning hints, not safety guarantees.
           </p>
           <div className="candidate-list">
-            {getVisibleCandidates(mockMode, aiCandidates).map((candidate, index) => (
-                <CandidateEditor
-                  key={candidate.id}
-                  candidate={candidate}
-                  draft={candidateDrafts[index] ?? candidateToDraft(candidate)}
-                  rejected={rejectedCandidateIds.has(candidate.id)}
-                  onChange={(patch) => updateCandidateDraft(index, patch)}
-                  onReject={() => rejectCandidate(candidate.id)}
-                  onConfirm={() => {
-                    const candidateDraft = candidateDrafts[index] ?? candidateToDraft(candidate);
-                    guardedAdd({
-                      ...candidateDraft,
-                      name: candidateDraft.name.trim(),
-                    });
-                  }}
-                />
-              ))}
+            {candidates.map(({ candidate, draft, rejected }, index) => (
+              <CandidateEditor
+                key={candidate.id}
+                candidate={candidate}
+                draft={draft}
+                rejected={rejected}
+                onChange={(patch) => updateCandidateDraft(index, patch)}
+                onReject={() => rejectCandidate(candidate.id)}
+                onConfirm={() => guardedAdd([draft])}
+              />
+            ))}
           </div>
           <div className="action-row">
             <button
               className="primary"
-              onClick={() =>
-                confirmAllCandidates(getVisibleCandidates(mockMode, aiCandidates))
-              }
+              disabled={!activeDrafts.length || !activeDrafts.every(isValidDraft)}
+              onClick={() => guardedAdd(activeDrafts)}
             >
               Confirm all active candidates
             </button>
@@ -489,17 +476,7 @@ export function AddItems({
               ))}
             </select>
           </label>
-          <label>
-            Quantity
-            <input
-              type="number"
-              min="1"
-              value={draft.quantity}
-              onChange={(event) =>
-                setDraft({ ...draft, quantity: Number(event.target.value) })
-              }
-            />
-          </label>
+          <QuantityInput value={draft.quantity} onChange={(quantity) => setDraft({ ...draft, quantity })} />
           <label>
             Unit
             <select
@@ -554,7 +531,7 @@ export function AddItems({
             />
           </label>
         </div>
-        <button className="primary" onClick={submit} disabled={!draft.name.trim()}>
+        <button className="primary" onClick={submit} disabled={!isValidDraft(draft)}>
           <PackagePlus aria-hidden="true" /> Add food
         </button>
       </section>
@@ -808,16 +785,7 @@ function CandidateEditor({
             ))}
           </select>
         </label>
-        <label>
-          Quantity
-          <input
-            type="number"
-            min="1"
-            value={draft.quantity}
-            disabled={rejected}
-            onChange={(event) => onChange({ quantity: Number(event.target.value) })}
-          />
-        </label>
+        <QuantityInput value={draft.quantity} disabled={rejected} onChange={(quantity) => onChange({ quantity })} />
         <label>
           Unit
           <select
@@ -856,7 +824,7 @@ function CandidateEditor({
       <div className="action-row">
         <button
           className="primary"
-          disabled={rejected || !draft.name.trim()}
+          disabled={rejected || !isValidDraft(draft)}
           onClick={onConfirm}
         >
           Confirm {candidate.proposedName} candidate

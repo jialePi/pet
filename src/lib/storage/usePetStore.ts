@@ -19,7 +19,7 @@ import {
   purchaseDecisionEffects,
 } from "../pet-state/petState";
 import { todayIso } from "../dates/dates";
-import { applyInventoryAction } from "./inventoryUsage";
+import { applyInventoryAction, isPositiveQuantity, isValidDraft } from "./inventoryUsage";
 import {
   reactionIntentForAction,
   reactionIntentForPurchaseDecision,
@@ -102,6 +102,7 @@ export const usePetStore = create<PetStore>()(
       pet: demoPet,
       petReaction: createPetReaction("waiting", "Koko is ready to help with today's rescue."),
       addManualItem: (draft) => {
+        if (!isValidDraft(draft)) return;
         const item = toInventoryItem(draft);
         const nextItems = [item, ...get().items];
         set({
@@ -111,7 +112,13 @@ export const usePetStore = create<PetStore>()(
           lastToast: `${item.name} added for planning.`,
         });
       },
-      updateInventoryItem: (item, patch, today = todayIso()) => {
+      updateInventoryItem: (snapshot, patch, today = todayIso()) => {
+        const item = get().items.find((candidate) => candidate.id === snapshot.id);
+        if (!item || item.status !== snapshot.status) return;
+        if ("quantity" in patch &&
+          (!isPositiveQuantity(patch.quantity) || snapshot.quantity !== item.quantity)
+        ) return;
+        if ("name" in patch && !patch.name?.trim()) return;
         const now = new Date().toISOString();
         const adjustmentActions: FoodAction[] = [];
         if (
@@ -130,13 +137,13 @@ export const usePetStore = create<PetStore>()(
         }
         if (
           patch.quantity !== undefined &&
-          Number(patch.quantity) !== item.quantity
+          patch.quantity !== item.quantity
         ) {
           adjustmentActions.push({
             id: createId("action"),
             itemId: item.id,
             type: "quantity_adjusted",
-            quantity: Number(patch.quantity),
+            quantity: patch.quantity,
             unit: item.unit,
             occurredAt: actionOccurredAt(today),
             note: "Quantity adjusted from inventory editor.",
@@ -179,8 +186,11 @@ export const usePetStore = create<PetStore>()(
           lastToast: `${patch.name ?? item.name} updated.`,
         });
       },
-      recordAction: (item, type, quantity, note, today = todayIso()) => {
+      recordAction: (snapshot, type, quantity, note, today = todayIso()) => {
+        const item = get().items.find((candidate) => candidate.id === snapshot.id);
+        if (!item) return;
         const usage = applyInventoryAction(item, type, quantity);
+        if (!usage.actionQuantity) return;
         const effectiveType =
           type === "partially_used" && usage.item.status === "used" ? "used" : type;
         const action: FoodAction = {

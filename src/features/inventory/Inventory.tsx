@@ -10,6 +10,8 @@ import type {
   StorageLocation,
 } from "../../types/domain";
 import { getRiskLevel } from "../../lib/planning/planning";
+import { isPositiveQuantity } from "../../lib/storage/inventoryUsage";
+import { QuantityInput } from "../../components/ui/QuantityInput";
 
 type InventoryProps = {
   items: InventoryItem[];
@@ -115,11 +117,10 @@ export function Inventory({
   }
 
   function saveEditing(item: InventoryItem) {
-    if (!editDraft.name?.trim()) return;
+    if (!editDraft.name?.trim() || !isPositiveQuantity(editDraft.quantity)) return;
     onUpdateItem(item, {
       ...editDraft,
       name: editDraft.name.trim(),
-      quantity: Number(editDraft.quantity ?? item.quantity),
     });
     cancelEditing();
   }
@@ -335,17 +336,10 @@ function InventoryEditor({
           onChange={(event) => onChange({ ...draft, name: event.target.value })}
         />
       </label>
-      <label>
-        Quantity
-        <input
-          type="number"
-          min="1"
-          value={draft.quantity ?? 1}
-          onChange={(event) =>
-            onChange({ ...draft, quantity: Number(event.target.value) })
-          }
-        />
-      </label>
+      <QuantityInput
+        value={draft.quantity}
+        onChange={(quantity) => onChange({ ...draft, quantity })}
+      />
       <label>
         Storage
         <select
@@ -375,7 +369,11 @@ function InventoryEditor({
         />
       </label>
       <div className="action-row">
-        <button className="primary" disabled={!draft.name?.trim()} onClick={onSave}>
+        <button
+          className="primary"
+          disabled={!draft.name?.trim() || !isPositiveQuantity(draft.quantity)}
+          onClick={onSave}
+        >
           <Save aria-hidden="true" /> Save
         </button>
         <button onClick={onCancel}>
