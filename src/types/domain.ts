@@ -231,6 +231,7 @@ export type PetReaction = {
 
 export type ImpactMetrics = {
   savedItemCount: number;
+  usedItemCount: number;
   discardedItemCount: number;
   frozenItemCount: number;
   sharedItemCount: number;

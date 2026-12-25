@@ -198,9 +198,13 @@ export function calculatePetState(input: PetStateInput): PetState;
 ```ts
 export type ImpactMetrics = {
   savedItemCount: number;
+  usedItemCount: number;
   discardedItemCount: number;
   frozenItemCount: number;
   sharedItemCount: number;
+  duplicatePurchaseAvoidedCount: number;
+  buyAnywayCount: number;
+  shoppingCheckCount: number;
   estimatedSavedWeightGrams?: number;
   streakDays: number;
 };
@@ -208,9 +212,12 @@ export type ImpactMetrics = {
 export function calculateImpact(input: {
   items: InventoryItem[];
   actions: FoodAction[];
+  purchaseDecisions?: PurchaseDecisionEvent[];
   pet: PetState;
 }): ImpactMetrics;
 ```
+
+`savedItemCount` 按库存 ID 去重，包含已使用（含部分使用）、已分享和仍冷冻的物品。同一物品可同时出现在多个行动分类中。冷冻后丢弃的物品不再享有冷冻估算，已使用的部分仍计入使用记录。购物检查只记录决定并影响信任度，跳过重复购买或减少购买才计入减废估算。
 
 规则：
 

@@ -1,4 +1,5 @@
-import { Heart, IceCreamBowl, Leaf, PawPrint, ShieldCheck, ShoppingBasket } from "lucide-react";
+import { Heart, IceCreamBowl, Leaf, PawPrint, ShoppingBasket, Trash2 } from "lucide-react";
+import { estimatedGrams } from "../../lib/impact/impact";
 import type { ImpactMetrics, PetState } from "../../types/domain";
 
 type ImpactProps = {
@@ -18,40 +19,44 @@ export function Impact({ impact, pet }: ImpactProps) {
       <section className="impact-story" aria-label="Waste prevention story">
         <div>
           <span className="eyebrow">What changed</span>
-          <strong>{impact.duplicatePurchaseAvoidedCount} duplicate purchases avoided</strong>
-          <p>These are shopping moments where the default path became skip, reduce, or check before buying.</p>
+          <strong>
+            {impact.duplicatePurchaseAvoidedCount} duplicate{" "}
+            {impact.duplicatePurchaseAvoidedCount === 1 ? "purchase" : "purchases"} avoided
+          </strong>
+          <p>Skipping a duplicate or buying less counts here. Checking your pantry builds trust.</p>
         </div>
         <div>
           <span className="eyebrow">Food rescued</span>
-          <strong>{impact.savedItemCount + impact.frozenItemCount + impact.sharedItemCount} items diverted</strong>
-          <p>Food was used, frozen, or shared before it became a stronger waste risk.</p>
+          <strong>
+            {impact.savedItemCount} {impact.savedItemCount === 1 ? "item" : "items"} diverted
+          </strong>
+          <p>Each item counts once, even if you froze it first or used it over several meals.</p>
         </div>
         <div>
           <span className="eyebrow">Overrides</span>
-          <strong>{impact.buyAnywayCount} buy-anyway choices</strong>
+          <strong>
+            {impact.buyAnywayCount} buy-anyway {impact.buyAnywayCount === 1 ? "choice" : "choices"}
+          </strong>
           <p>Overrides are allowed, but tracked so the pet can react to repeated overbuying.</p>
         </div>
       </section>
       <div className="impact-grid">
-        <ImpactCard icon={<Leaf />} label="Rescued instead of forgotten" value={impact.savedItemCount} />
-        <ImpactCard
-          icon={<ShieldCheck />}
-          label="Duplicate buys avoided"
-          value={impact.duplicatePurchaseAvoidedCount}
-        />
+        <ImpactCard icon={<Leaf />} label="Used in full or in part" value={impact.usedItemCount} />
+        <ImpactCard icon={<Trash2 />} label="Items discarded" value={impact.discardedItemCount} />
         <ImpactCard
           icon={<ShoppingBasket />}
-          label="Lists checked before buying"
+          label="Shopping decisions logged"
           value={impact.shoppingCheckCount}
         />
-        <ImpactCard icon={<IceCreamBowl />} label="Frozen before expiry risk" value={impact.frozenItemCount} />
+        <ImpactCard icon={<IceCreamBowl />} label="Items ever frozen" value={impact.frozenItemCount} />
         <ImpactCard icon={<Heart />} label="Shared instead of wasted" value={impact.sharedItemCount} />
         <ImpactCard icon={<PawPrint />} label="Streak days" value={impact.streakDays} />
       </div>
       <p className="privacy-note">
-        Estimated waste avoided: {impact.estimatedSavedWeightGrams ?? 0}g. Duplicate-buy
-        prevention, rescue actions, and freezing are behavior signals, not verified
-        environmental claims. Buy-anyway overrides: {impact.buyAnywayCount}.
+        Estimated waste avoided: {impact.estimatedSavedWeightGrams ?? 0}g. This rough estimate
+        uses {estimatedGrams.usedOrShared}g per item used or shared, {estimatedGrams.frozen}g per
+        item still frozen, and {estimatedGrams.avoidedPurchase}g per skipped or reduced purchase.
+        Actual amounts vary.
       </p>
       <p className="privacy-note">
         Dates and suggestions are planning aids. Check smell, appearance, packaging, storage conditions, and local food safety guidance before eating.
