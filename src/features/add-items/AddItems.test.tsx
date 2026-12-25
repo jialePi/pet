@@ -45,7 +45,7 @@ describe("AddItems", () => {
     await user.type(amount, "0.25");
     expect(amount).toBeValid();
     await user.click(add);
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ quantity: 0.25, unit: "kg" }));
+    expect(onAdd).toHaveBeenCalledWith([expect.objectContaining({ quantity: 0.25, unit: "kg" })], []);
   });
 
   it("lets a user fix or reject an invalid candidate before adding any of the batch", async () => {
@@ -69,7 +69,7 @@ describe("AddItems", () => {
     await user.click(yogurt.getByRole("button", { name: /Reject/ }));
     await user.click(all);
     expect(onAdd).toHaveBeenCalledTimes(1);
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: "Spinach" }));
+    expect(onAdd).toHaveBeenCalledWith([expect.objectContaining({ name: "Spinach" })], []);
   });
 
   it("does not write earlier candidates before a later purchase warning is resolved", async () => {
@@ -89,9 +89,15 @@ describe("AddItems", () => {
     await user.type(yogurt.getByLabelText("Quantity"), "0.5");
     await user.click(all);
     await user.click(within(screen.getByRole("alert")).getByRole("button", { name: /anyway/i }));
-    expect(onAdd).toHaveBeenCalledTimes(2);
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: "Greek yogurt", quantity: 0.5 }));
-    expect(onRecord).toHaveBeenCalledTimes(1);
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ name: "Spinach" }),
+        expect.objectContaining({ name: "Greek yogurt", quantity: 0.5 }),
+      ],
+      [expect.objectContaining({ itemName: "Greek yogurt", decision: "bought_anyway" })],
+    );
+    expect(onRecord).not.toHaveBeenCalled();
   });
 
   it("shows purchase guard for duplicate active items before adding", async () => {
@@ -137,11 +143,10 @@ describe("AddItems", () => {
     await user.click(screen.getByRole("button", { name: "Buy anyway" }));
 
     expect(onAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Bananas" }),
+      [expect.objectContaining({ name: "Bananas" })],
+      [expect.objectContaining({ decision: "bought_anyway", itemName: "Bananas" })],
     );
-    expect(onRecordPurchaseDecision).toHaveBeenCalledWith(
-      expect.objectContaining({ decision: "bought_anyway", itemName: "Bananas" }),
-    );
+    expect(onRecordPurchaseDecision).not.toHaveBeenCalled();
     expect(onNavigate).toHaveBeenCalledWith("dashboard");
   });
 
@@ -177,12 +182,13 @@ describe("AddItems", () => {
     );
 
     expect(onAdd).toHaveBeenCalledWith(
-      expect.objectContaining({
+      [expect.objectContaining({
         name: "Baby spinach",
         suggestedUseByDate: "2026-07-14",
         unit: "g",
         notes: "5oz package",
-      }),
+      })],
+      [],
     );
     expect(onNavigate).toHaveBeenCalledWith("dashboard");
   });
@@ -204,7 +210,11 @@ describe("AddItems", () => {
     expect(onAdd).not.toHaveBeenCalled();
     await user.click(confirm);
     await user.click(screen.getByRole("button", { name: /Keep all 2 items/ }));
-    expect(onAdd).toHaveBeenCalledTimes(2);
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd).toHaveBeenCalledWith([
+      expect.objectContaining({ name: "Spinach" }),
+      expect.objectContaining({ name: "spinach" }),
+    ], []);
     expect(onRecord).not.toHaveBeenCalled();
   });
 
@@ -233,7 +243,7 @@ describe("AddItems", () => {
     );
 
     expect(onAdd).toHaveBeenCalledTimes(1);
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: "Spinach" }));
+    expect(onAdd).toHaveBeenCalledWith([expect.objectContaining({ name: "Spinach" })], []);
     expect(onNavigate).toHaveBeenCalledWith("dashboard");
   });
 

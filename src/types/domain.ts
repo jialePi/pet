@@ -153,6 +153,8 @@ export type PurchaseDecisionEvent = {
   occurredAt: IsoDateTime;
 };
 
+export type PurchaseDecisionInput = Pick<PurchaseDecisionEvent, "itemName" | "decision" | "reason">;
+
 export type RiskLevel =
   | "past_suggested_date"
   | "use_today"

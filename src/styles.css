@@ -1311,6 +1311,26 @@ progress {
   color: #2f7d55;
 }
 
+.storage-warning {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-top: 1px solid #e5bf64;
+  color: #5d390a;
+  background: #fff4d5;
+}
+
+.storage-warning div {
+  flex: 1 1 26rem;
+  max-width: 52rem;
+}
+
 .toast {
   position: fixed;
   right: 1rem;

@@ -24,6 +24,7 @@ type InventoryProps = {
     note?: string,
   ) => void;
   onClearAll: () => void;
+  sessionOnly?: boolean;
 };
 
 type StatusFilter = "available" | "active" | "all" | InventoryStatus;
@@ -76,6 +77,7 @@ export function Inventory({
   onUpdateItem,
   onRecordAction,
   onClearAll,
+  sessionOnly,
 }: InventoryProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
@@ -133,7 +135,7 @@ export function Inventory({
           <h1>Food list</h1>
         </div>
         <button onClick={onClearAll}>
-          <Trash2 aria-hidden="true" /> Clear local data
+          <Trash2 aria-hidden="true" /> {sessionOnly ? "Clear this session" : "Clear local data"}
         </button>
       </div>
       <div className="inventory-controls" aria-label="Inventory controls">

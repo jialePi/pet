@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { addDays, parseISO } from "date-fns";
 import type { MissionCard } from "../types/domain";
 import { usePetStore } from "../lib/storage/usePetStore";
+import { canRetrySave, downloadSession, useStorageIssue } from "../lib/storage/pantryStorage";
 import { toIsoDate, todayIso } from "../lib/dates/dates";
 import { generatePlan } from "../lib/planning/planning";
 import { createMissionCard } from "../lib/planning/missions";
@@ -22,6 +23,7 @@ import {
 import type { View } from "./types";
 
 function App() {
+  const storageIssue = useStorageIssue();
   const [view, setView] = useState<View>("dashboard");
   const [today, setToday] = useState(todayIso());
   const [userAiSettings, setUserAiSettings] = useState<UserAiSettings | undefined>(
@@ -34,13 +36,14 @@ function App() {
     pet,
     petReaction,
     lastToast,
-    addManualItem,
+    addItems,
     updateInventoryItem,
     recordAction,
     recordPurchaseDecision,
     recalculatePet,
     resetDemo,
     clearAll,
+    retrySave,
     dismissToast,
   } = usePetStore();
   const availableItems = items.filter((item) =>
@@ -92,7 +95,7 @@ function App() {
         {view === "add" && (
           <AddItems
             items={availableItems}
-            onAdd={addManualItem}
+            onAdd={(drafts, decisions) => addItems(drafts, decisions, today)}
             onNavigate={setView}
             onRecordPurchaseDecision={(input) => recordPurchaseDecision(input, today)}
             userAiSettings={userAiSettings}
@@ -107,6 +110,7 @@ function App() {
               recordAction(item, type, quantity, note, today)
             }
             onClearAll={clearAll}
+            sessionOnly={Boolean(storageIssue)}
           />
         )}
         {view === "impact" && <Impact impact={impact} pet={pet} />}
@@ -125,7 +129,21 @@ function App() {
         )}
       </main>
 
-      <Toast message={lastToast} onDismiss={dismissToast} />
+      {storageIssue ? (
+        <aside className="storage-warning" role="alert">
+          <div>
+            <strong>Changes are only in this tab.</strong>{" "}
+            {storageIssue === "invalid" && "The saved pantry could not be loaded and is untouched. This tab started with demo data."}
+            {storageIssue === "changed" && "The saved pantry changed elsewhere. Download this session before reloading."}
+            {storageIssue === "read" && "Storage was blocked. This tab started with demo data. Allow storage, then retry."}
+            {storageIssue === "write" && "Allow browser storage or free up space, then retry."}
+          </div>
+          {canRetrySave(storageIssue) && <button onClick={retrySave}>Retry save</button>}
+          <button onClick={() => downloadSession(usePetStore.getState())}>Download session</button>
+        </aside>
+      ) : (
+        <Toast message={lastToast} onDismiss={dismissToast} />
+      )}
     </div>
   );
 }

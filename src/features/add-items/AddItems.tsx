@@ -12,6 +12,7 @@ import type {
   FoodCategory,
   InventoryItem,
   InventoryItemDraft,
+  PurchaseDecisionInput,
   PurchaseDecisionType,
   QuantityUnit,
   RecognitionCandidate,
@@ -78,13 +79,9 @@ const unitOptions: QuantityUnit[] = [
 
 type AddItemsProps = {
   items: InventoryItem[];
-  onAdd: (draft: InventoryItemDraft) => void;
+  onAdd: (drafts: InventoryItemDraft[], decisions: PurchaseDecisionInput[]) => void;
   onNavigate: (view: View) => void;
-  onRecordPurchaseDecision: (input: {
-    itemName: string;
-    decision: PurchaseDecisionType;
-    reason: string;
-  }) => void;
+  onRecordPurchaseDecision: (input: PurchaseDecisionInput) => void;
   userAiSettings?: UserAiSettings;
 };
 
@@ -142,8 +139,8 @@ export function AddItems({
   }));
   const activeDrafts = candidates.filter((row) => !row.rejected).map((row) => row.draft);
 
-  function addReviewed(drafts: InventoryItemDraft[]) {
-    for (const item of drafts) onAdd(item);
+  function addReviewed(drafts: InventoryItemDraft[], decisions: PurchaseDecisionInput[] = []) {
+    onAdd(drafts, decisions);
     setGuard(undefined);
     onNavigate("dashboard");
   }
@@ -204,14 +201,11 @@ export function AddItems({
 
   function overrideGuardAdd() {
     if (!guard) return;
-    for (const warning of guard.warnings) {
-      onRecordPurchaseDecision({
-        itemName: warning.name,
-        decision: "bought_anyway",
-        reason: warning.message,
-      });
-    }
-    addReviewed(guard.drafts);
+    addReviewed(guard.drafts, guard.warnings.map((warning) => ({
+      itemName: warning.name,
+      decision: "bought_anyway",
+      reason: warning.message,
+    })));
   }
 
   function loadCandidates(mode: "receipt" | "photo") {
@@ -344,12 +338,11 @@ export function AddItems({
                 onResolve={(decision) => recordShoppingDecision(result, decision)}
                 onAddAnyway={() => {
                   if (!isValidDraft(result.draft)) return;
-                  onRecordPurchaseDecision({
+                  addReviewed([result.draft], [{
                     itemName: result.draft.name,
                     decision: result.decision === "ok" ? "approved" : "bought_anyway",
                     reason: result.message,
-                  });
-                  addReviewed([result.draft]);
+                  }]);
                 }}
                 onReviewInventory={() => {
                   recordShoppingDecision(result, "checked_inventory");

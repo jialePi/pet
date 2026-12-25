@@ -9,7 +9,7 @@ import type {
   PetState,
   PetReaction,
   PurchaseDecisionEvent,
-  PurchaseDecisionType,
+  PurchaseDecisionInput,
 } from "../../types/domain";
 import { demoActions, demoItems, demoPet } from "../../data/demoData";
 import {
@@ -20,6 +20,7 @@ import {
 } from "../pet-state/petState";
 import { todayIso } from "../dates/dates";
 import { applyInventoryAction, isPositiveQuantity, isValidDraft } from "./inventoryUsage";
+import { canRetrySave, pantrySnapshot, pantryStorage, useStorageIssue } from "./pantryStorage";
 import {
   reactionIntentForAction,
   reactionIntentForPurchaseDecision,
@@ -33,6 +34,11 @@ type PetStore = {
   petReaction: PetReaction;
   lastToast?: string;
   addManualItem: (draft: InventoryItemDraft) => void;
+  addItems: (
+    drafts: InventoryItemDraft[],
+    decisions?: PurchaseDecisionInput[],
+    today?: IsoDate,
+  ) => void;
   updateInventoryItem: (
     item: InventoryItem,
     patch: Partial<InventoryItemDraft>,
@@ -45,17 +51,11 @@ type PetStore = {
     note?: string,
     today?: IsoDate,
   ) => void;
-  recordPurchaseDecision: (
-    input: {
-      itemName: string;
-      decision: PurchaseDecisionType;
-      reason: string;
-    },
-    today?: IsoDate,
-  ) => void;
+  recordPurchaseDecision: (input: PurchaseDecisionInput, today?: IsoDate) => void;
   recalculatePet: (today?: IsoDate) => void;
   resetDemo: () => void;
   clearAll: () => void;
+  retrySave: () => void;
   dismissToast: () => void;
 };
 
@@ -67,6 +67,10 @@ function actionOccurredAt(today: IsoDate): string {
   const now = new Date();
   const time = now.toISOString().slice(11);
   return `${today}T${time}`;
+}
+
+function toPurchaseDecision(input: PurchaseDecisionInput, today: IsoDate): PurchaseDecisionEvent {
+  return { ...input, id: createId("purchase"), occurredAt: actionOccurredAt(today) };
 }
 
 function toInventoryItem(draft: InventoryItemDraft): InventoryItem {
@@ -101,15 +105,22 @@ export const usePetStore = create<PetStore>()(
       purchaseDecisions: [],
       pet: demoPet,
       petReaction: createPetReaction("waiting", "Koko is ready to help with today's rescue."),
-      addManualItem: (draft) => {
-        if (!isValidDraft(draft)) return;
-        const item = toInventoryItem(draft);
-        const nextItems = [item, ...get().items];
+      addManualItem: (draft) => get().addItems([draft]),
+      addItems: (drafts, decisions = [], today = todayIso()) => {
+        if (!drafts.length || !drafts.every(isValidDraft)) return;
+        const added = drafts.map(toInventoryItem).reverse();
+        const events = decisions.map((input) => toPurchaseDecision(input, today));
+        const label = added.length === 1 ? added[0].name : `${added.length} items`;
+        // One reviewed submission must be one storage write, including override penalties.
         set({
-          items: nextItems,
-          pet: get().pet,
-          petReaction: createPetReaction("wave", `${item.name} added. Koko is ready to plan it.`),
-          lastToast: `${item.name} added for planning.`,
+          items: [...added, ...get().items],
+          pet: events.reduce(
+            (pet, event) => applyPetEffect(pet, purchaseDecisionEffects[event.decision]),
+            get().pet,
+          ),
+          purchaseDecisions: [...events.reverse(), ...get().purchaseDecisions],
+          petReaction: createPetReaction("wave", `${label} added. Koko is ready to plan.`),
+          lastToast: `${label} added for planning.`,
         });
       },
       updateInventoryItem: (snapshot, patch, today = todayIso()) => {
@@ -234,13 +245,7 @@ export const usePetStore = create<PetStore>()(
         });
       },
       recordPurchaseDecision: (input, today = todayIso()) => {
-        const decision: PurchaseDecisionEvent = {
-          id: createId("purchase"),
-          itemName: input.itemName,
-          decision: input.decision,
-          reason: input.reason,
-          occurredAt: actionOccurredAt(today),
-        };
+        const decision = toPurchaseDecision(input, today);
         const currentDecisions = get().purchaseDecisions ?? [];
         const nextPet = applyPetEffect(
           get().pet,
@@ -292,10 +297,18 @@ export const usePetStore = create<PetStore>()(
           petReaction: createPetReaction("waiting", "The pantry is clear. Koko is waiting for a fresh start."),
           lastToast: "Local inventory cleared.",
         }),
+      retrySave: () => {
+        if (!canRetrySave(useStorageIssue.getState())) return;
+        useStorageIssue.setState(null);
+        // Persist the latest session without replaying a success message from a failed save.
+        set({ lastToast: undefined });
+      },
       dismissToast: () => set({ lastToast: undefined }),
     }),
     {
       name: "pet-mvp-store",
+      storage: pantryStorage,
+      partialize: (state) => pantrySnapshot(state),
     },
   ),
 );

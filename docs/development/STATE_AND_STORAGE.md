@@ -4,7 +4,7 @@
 
 | 类型 | 示例 | 当前存储位置 |
 | --- | --- | --- |
-| 持久领域数据 | 库存、行动历史、宠物状态 | Zustand persist / localStorage |
+| 持久领域数据 | 库存、行动历史、购买决策、宠物状态 | Zustand persist / localStorage |
 | 派生数据 | Today missions、风险等级、AI daily plan、影响指标 | 内存计算 |
 | UI 状态 | 表单输入、当前 view、modal、AI plan step progress | React state |
 | 用户偏好 | demo date、默认储存位置等 | 当前为 React/local state；后续可持久化 |
@@ -15,6 +15,7 @@
 
 - `InventoryItem[]`
 - `FoodAction[]`
+- `PurchaseDecisionEvent[]`
 - `PetState`
 - demo `today`
 
@@ -35,20 +36,29 @@
 
 ```text
 lib/storage/usePetStore.ts
+lib/storage/pantryStorage.ts
 ```
 
 持久化内容：
 
 - `items`
 - `actions`
+- `purchaseDecisions`
 - `pet`
-- `lastToast`
 
 注意：
 
 - 公开 MVP 为本地 demo，不处理账号、多设备同步或服务端持久化。
-- `lastToast` 可以后续排除出持久化，目前对 demo 影响很小。
+- 保留 `pet-mvp-store` 的 v0 格式。旧记录缺少 `purchaseDecisions` 时读取为空数组。只恢复上述四项，忽略旧的 `lastToast`、`petReaction` 等临时字段。
 - demo date 当前在 `App` state 中，不持久化。
+
+### 存储异常与恢复
+
+- 每次确认的商品、购买决策和宠物分数只写一次。空间不足时整批保留在当前标签页，持久记录保持原样。释放空间后选择 **Retry save** 保存最新快照，已有操作不会重复计分。
+- 浏览器阻止读取时，以演示数据开始临时会话。恢复权限后仅在原键仍为空时允许保存。若发现已有记录，先下载本次会话，再刷新页面读取原库存。
+- JSON 损坏、记录结构无效或版本不受支持时暂停写入。重算、清空和恢复演示数据均不会覆盖原记录。此时 **Clear this session** 只清空内存。
+- 每次写入前核对上次读取或保存的原文。发现外部更改时暂停写入，不自动合并。此检查无法锁定同时写入的两个标签页。
+- 警告出现时，**Download session** 可将当前会话的四项领域数据下载为本地 JSON。文件可能包含私人库存和备注，请妥善保管。下载不包含原始损坏内容、图片或 AI 设置。当前界面不支持导入该文件。
 
 ## 状态迁移规则
 
