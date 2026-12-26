@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Check,
   ChefHat,
-  ChevronDown,
   MessageCircle,
   PackagePlus,
   PawPrint,
@@ -240,12 +239,31 @@ export function Dashboard({
 
   return (
     <section className={`dashboard-grid${hasMissions ? "" : " calm-dashboard"}`}>
+      {hasMissions && (
+        <section className="waste-brief" aria-label="Waste prevention brief">
+          <div>
+            <span className="eyebrow">Today</span>
+            <h1>Today: {wasteBrief.riskCount} waste risks</h1>
+            <p>{wasteBrief.summary}</p>
+          </div>
+          <div className="waste-brief-metrics">
+            <WasteBriefMetric label="Potential waste avoided" value={wasteBrief.itemsLabel} />
+            <WasteBriefMetric label="Best action" value={wasteBrief.bestAction} />
+          </div>
+          <button className="primary" onClick={() => onNavigate("add")}>
+            <ShoppingBasket aria-hidden="true" /> Check shopping list
+          </button>
+        </section>
+      )}
+
       <section className={`pet-room ${displayVisualState}`} aria-label="Pet room">
-        <PetStatusPanel
-          pet={pet}
-          hasUrgentMissions={hasUrgentMissions}
-          visualState={displayVisualState}
-        >
+        <div className="room-scene">
+          {hasMissions && (
+            <div className="fridge">
+              <span>today</span>
+              <strong>{urgentMissionCount}</strong>
+            </div>
+          )}
           <button
             className="pet-avatar"
             onClick={() => setPetLine(getPetMessage("mission", petContext))}
@@ -257,21 +275,25 @@ export function Dashboard({
               reaction={petReaction}
               onInteract={() => setPetLine(getPetMessage("mission", petContext))}
             />
+            <span className="pet-shadow" />
           </button>
-        </PetStatusPanel>
+        </div>
+        <PetStatusPanel
+          pet={pet}
+          hasUrgentMissions={hasUrgentMissions}
+          visualState={displayVisualState}
+        />
         <div className="pet-copy">
           <p aria-live="polite">{petLine}</p>
           <div className="pet-actions" aria-label="Pet interaction choices">
-            <button className="icon-button" title="Today's clue"
-              onClick={() => setPetLine(getPetMessage("mission", petContext))}>
-              <MessageCircle aria-hidden="true" />
+            <button onClick={() => setPetLine(getPetMessage("mission", petContext))}>
+              <MessageCircle aria-hidden="true" /> Today's clue
             </button>
-            <button className="primary" onClick={() => void askDailyPlan()}>
+            <button onClick={() => setPetLine(getPetMessage("shopping", petContext))}>
+              <ShoppingBasket aria-hidden="true" /> Before shopping
+            </button>
+            <button onClick={() => void askDailyPlan()}>
               <ChefHat aria-hidden="true" /> Rescue plan
-            </button>
-            <button className="icon-button" title="Before shopping"
-              onClick={() => setPetLine(getPetMessage("shopping", petContext))}>
-              <ShoppingBasket aria-hidden="true" />
             </button>
           </div>
           {dailyPlan.kind !== "idle" && (
@@ -298,86 +320,66 @@ export function Dashboard({
         </div>
       </section>
 
-      <div className="kitchen-board">
-        {hasMissions && (
-          <section className="waste-brief" aria-label="Waste prevention brief">
-            <div>
-              <span className="eyebrow">Today · {urgentMissionCount} urgent</span>
-              <h1>{wasteBrief.riskCount} {wasteBrief.riskCount === 1 ? "item" : "items"} at risk</h1>
-              <p>{wasteBrief.summary}</p>
-            </div>
-            <div className="waste-brief-metrics">
-              <WasteBriefMetric label="Priority items" value={wasteBrief.itemsLabel} />
-              <WasteBriefMetric label="Next action" value={wasteBrief.bestAction} />
-            </div>
-            <button className="primary" onClick={() => onNavigate("add")}>
-              <ShoppingBasket aria-hidden="true" /> Check shopping list
-            </button>
-          </section>
-        )}
-
-        <section className="mission-panel" aria-labelledby="missions-title">
-          <div className="section-heading">
-            <div>
-              {hasMissions ? (
-                <h2 id="missions-title">Food to save today</h2>
-              ) : (
-                <>
-                  <span className="eyebrow">All clear</span>
-                  <h1 id="missions-title">Before you shop</h1>
-                </>
-              )}
-            </div>
-            <button className="icon-button" onClick={onResetDemo} title="Reload demo pantry">
-              <RotateCcw aria-hidden="true" />
-            </button>
+      <section className="mission-panel" aria-labelledby="missions-title">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">{hasMissions ? "Save today" : "All clear"}</span>
+            <h1 id="missions-title">
+              {hasMissions ? "Food to save today" : "Before you shop"}
+            </h1>
           </div>
-          {missions.length === 0 ? (
-            <MissionEmptyState
-              availableCount={availableItems.length}
-              frozenCount={frozenItems.length}
-              onAdd={() => onNavigate("add")}
-              onInventory={() => onNavigate("inventory")}
-            />
-          ) : (
-            <div className="mission-list">
-              {missions.slice(0, 3).map((mission) => {
-                const item = items.find((candidate) => candidate.id === mission.itemId);
-                if (!item) return null;
-                return (
-                  <MissionCardView
-                    key={mission.id}
-                    mission={mission}
-                    item={item}
-                    onRecordAction={onRecordAction}
-                  />
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {hasMissions && (
-          <aside className="pulse-panel" aria-label="Kitchen snapshot">
-            <span className="eyebrow">Kitchen snapshot</span>
-            <div className="pulse-stat">
-              <strong>{availableItems.length}</strong>
-              <span>available items</span>
-            </div>
-            <div className="pulse-row">
-              <span>Use by today</span>
-              <strong>{useByToday}</strong>
-            </div>
-            <div className="pulse-row">
-              <span>This week</span>
-              <strong>{thisWeek}</strong>
-            </div>
-            <button className="wide" onClick={() => onNavigate("inventory")}>
-              <PackagePlus aria-hidden="true" /> Open inventory
-            </button>
-          </aside>
+          <button className="icon-button" onClick={onResetDemo} title="Reload demo pantry">
+            <RotateCcw aria-hidden="true" />
+          </button>
+        </div>
+        {missions.length === 0 ? (
+          <MissionEmptyState
+            availableCount={availableItems.length}
+            frozenCount={frozenItems.length}
+            onAdd={() => onNavigate("add")}
+            onInventory={() => onNavigate("inventory")}
+          />
+        ) : (
+          <div className="mission-list">
+            {missions.slice(0, 3).map((mission) => {
+              const item = items.find((candidate) => candidate.id === mission.itemId);
+              if (!item) return null;
+              return (
+                <MissionCardView
+                  key={mission.id}
+                  mission={mission}
+                  item={item}
+                  onRecordAction={onRecordAction}
+                />
+              );
+            })}
+          </div>
         )}
-      </div>
+      </section>
+
+      {hasMissions && (
+        <aside className="pulse-panel" aria-label="Kitchen snapshot">
+          <span className="eyebrow">Kitchen snapshot</span>
+          <div className="pulse-stat">
+            <strong>{availableItems.length}</strong>
+            <span>available items</span>
+          </div>
+          <div className="pulse-row">
+            <span>Use by today</span>
+            <strong>{useByToday}</strong>
+          </div>
+          <div className="pulse-row">
+            <span>This week</span>
+            <strong>{thisWeek}</strong>
+          </div>
+          <button className="primary wide" onClick={() => onNavigate("add")}>
+            <ShieldCheck aria-hidden="true" /> Check shopping list
+          </button>
+          <button className="wide" onClick={() => onNavigate("inventory")}>
+            <PackagePlus aria-hidden="true" /> Open inventory
+          </button>
+        </aside>
+      )}
     </section>
   );
 }
@@ -411,8 +413,8 @@ function createWasteBrief(missions: MissionCard[]): {
   return {
     riskCount: riskMissions.length,
     itemsLabel: savedNames.join(" + "),
-    bestAction: firstMission.title,
-    summary: firstMission.reason,
+    bestAction: `${firstMission.primaryActionLabel} ${firstMission.itemName}`,
+    summary: `${firstMission.itemName} is the clearest waste-risk item right now. Act on it before buying more food. ${firstMission.reason}`,
   };
 }
 
@@ -483,9 +485,7 @@ function PetStatusPanel({
   pet,
   hasUrgentMissions,
   visualState,
-  children,
 }: {
-  children: ReactNode;
   pet: PetState;
   hasUrgentMissions: boolean;
   visualState: PetState["visualState"];
@@ -495,19 +495,15 @@ function PetStatusPanel({
 
   return (
     <section className={`pet-status-panel ${visualState}`} aria-label="Pet status">
-      <details className="pet-status-main">
-        <summary>
-          <strong>Koko</strong>
-          <span className="pet-mood">
-            {reaction.title} <ChevronDown aria-hidden="true" />
-          </span>
-          <span className="pet-balance" title="Pet balance" aria-label={`Pet balance ${average} out of 100`}>
-            {average} / 100
-          </span>
-        </summary>
+      <div className="pet-status-main">
+        <span className="eyebrow">Pet status</span>
+        <strong>{reaction.title}</strong>
         <p>{reaction.message}</p>
-      </details>
-      {children}
+      </div>
+      <div className="pet-status-score" aria-label={`Pet balance ${average} out of 100`}>
+        <strong>{average}</strong>
+        <span>balance</span>
+      </div>
       <div className="pet-stat-chips" aria-label="Pet signals">
         <PetStatChip label="Health" value={pet.health} />
         <PetStatChip label="Mood" value={pet.mood} />
@@ -792,10 +788,10 @@ export function MissionCardView({
     <article className={`mission-card ${mission.urgencyLabel.toLowerCase()}`}>
       <div className="mission-topline">
         <span className="risk-chip">{mission.phaseLabel}</span>
-        <span className="urgency-label">{mission.urgencyLabel}</span>
         <span>{mission.rewardPreview}</span>
       </div>
-      <h3>{mission.title}</h3>
+      <span className="urgency-label">{mission.urgencyLabel}</span>
+      <h2>{mission.title}</h2>
       <p>
         <strong>Waste reason:</strong> {mission.reason}
       </p>

@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from "react";
-import { X } from "lucide-react";
 
 type ToastProps = {
   message?: string;
@@ -41,7 +40,7 @@ export function Toast({ message, onDismiss }: ToastProps) {
         <span>{message}</span>
       )}
       <button onClick={onDismiss} aria-label="Dismiss notification">
-        <X aria-hidden="true" />
+        ×
       </button>
     </div>
   );

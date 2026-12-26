@@ -147,7 +147,7 @@ export function Inventory({
               type="search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Food name"
+              placeholder="Search food names"
             />
           </span>
         </label>
