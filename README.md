@@ -2,7 +2,7 @@
 
 [![EcoPaw checks](https://github.com/jialePi/pet/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/jialePi/pet/actions/workflows/checks.yml)
 
-**[Open EcoPaw](https://pet-food-waste.jialepi-apps.workers.dev/)** · [Run locally](#run-locally) · [开发手册](docs/development/README.md) · [What's new](CHANGELOG.md)
+**[Open EcoPaw](https://pet-food-waste.jialepi-apps.workers.dev/)** · [Run locally](#run-locally) · [开发手册](docs/development/README.md) · [What's new](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 EcoPaw is a virtual pet that helps you decide what to buy and what to eat first. Check a shopping list against your pantry, then use, freeze or share food before it goes to waste.
 
