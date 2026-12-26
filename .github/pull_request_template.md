@@ -1,3 +1,5 @@
+<!-- Example title (max 72 characters) — fix(pantry): keep sample items after a reload | Branch — fix/pantry-reload. See CONTRIBUTING.md. -->
+
 ## What changes in the pantry?
 
 <!-- Give a short example and the expected result. Add a mobile screenshot for UI changes. -->
