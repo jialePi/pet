@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
-import { CalendarDays, Copy, ExternalLink, PawPrint, QrCode, RotateCcw, X } from "lucide-react";
+import { ChevronRight, Copy, ExternalLink, PawPrint, QrCode, RotateCcw, X } from "lucide-react";
 import type { View } from "../../app/types";
+
+const navigation: [View, string][] = [
+  ["dashboard", "Home"],
+  ["add", "Check & Add"],
+  ["inventory", "Inventory"],
+  ["impact", "Results"],
+  ["settings", "AI"],
+];
 
 type TopbarProps = {
   view: View;
@@ -37,8 +45,8 @@ export function Topbar({
       margin: 2,
       scale: 8,
       color: {
-        dark: "#24302f",
-        light: "#fffaf2",
+        dark: "#222225",
+        light: "#ffffff",
       },
     })
       .then((dataUrl) => {
@@ -72,6 +80,7 @@ export function Topbar({
           <div className="qr-backdrop" role="presentation" onClick={() => setIsQrOpen(false)}>
             <section
               className="qr-dialog"
+              onKeyDown={(event) => { if (event.key === "Escape") setIsQrOpen(false); }}
               role="dialog"
               aria-modal="true"
               aria-labelledby="qr-title"
@@ -82,7 +91,7 @@ export function Topbar({
                   <p className="eyebrow">Demo sharing</p>
                   <h2 id="qr-title">Current URL QR</h2>
                 </div>
-                <button className="icon-button" onClick={() => setIsQrOpen(false)} title="Close QR dialog">
+                <button autoFocus className="icon-button" onClick={() => setIsQrOpen(false)} title="Close QR dialog">
                   <X aria-hidden="true" />
                 </button>
               </div>
@@ -116,42 +125,30 @@ export function Topbar({
   return (
     <>
       <header className="topbar">
-      <div className="brand">
-        <PawPrint aria-hidden="true" />
-        <div>
+        <div className="brand" title="Waste-less kitchen companion">
+          <PawPrint aria-hidden="true" />
           <strong>EcoPaw</strong>
-          <span>Waste-less kitchen companion</span>
         </div>
-      </div>
-      <div className="date-controls" aria-label="Demo date controls">
-        <span>
-          <CalendarDays aria-hidden="true" /> {today}
-        </span>
-        <button onClick={onNextDay}>Next day</button>
-        <button className="icon-button" onClick={onResetToday} title="Reset to real today">
-          <RotateCcw aria-hidden="true" />
-        </button>
-        <button onClick={() => setIsQrOpen(true)}>
-          <QrCode aria-hidden="true" /> Show QR
-        </button>
-      </div>
-      <nav aria-label="Main navigation">
-        <button className={view === "dashboard" ? "active" : ""} onClick={() => onNavigate("dashboard")}>
-          Home
-        </button>
-        <button className={view === "add" ? "active" : ""} onClick={() => onNavigate("add")}>
-          Check & Add
-        </button>
-        <button className={view === "inventory" ? "active" : ""} onClick={() => onNavigate("inventory")}>
-          Inventory
-        </button>
-        <button className={view === "impact" ? "active" : ""} onClick={() => onNavigate("impact")}>
-          Results
-        </button>
-        <button className={view === "settings" ? "active" : ""} onClick={() => onNavigate("settings")}>
-          AI
-        </button>
-      </nav>
+        <div className="date-controls" aria-label="Demo date controls">
+          <time dateTime={today}>{today}</time>
+          <button className="icon-button" onClick={onNextDay} title="Next day">
+            <ChevronRight aria-hidden="true" />
+          </button>
+          <button className="icon-button" onClick={onResetToday} title="Reset to real today">
+            <RotateCcw aria-hidden="true" />
+          </button>
+          <button className="icon-button" onClick={() => setIsQrOpen(true)} title="Show QR">
+            <QrCode aria-hidden="true" />
+          </button>
+        </div>
+        <nav aria-label="Main navigation">
+          {navigation.map(([page, label]) => (
+            <button key={page} aria-current={view === page ? "page" : undefined}
+              onClick={() => onNavigate(page)}>
+              {label}
+            </button>
+          ))}
+        </nav>
       </header>
       {qrDialog}
     </>
