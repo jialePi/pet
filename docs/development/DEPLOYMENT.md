@@ -1,98 +1,40 @@
-# 部署文档
+# 部署 EcoPaw
 
-## MVP 部署目标
+[生产站点](https://pet-food-waste.jialepi-apps.workers.dev/) · [健康检查](https://pet-food-waste.jialepi-apps.workers.dev/api/health) · [静态二维码演示](../QR_DEMO_DEPLOYMENT.md)
 
-当前 hackathon 目标是最稳的静态 QR demo：
+## Cloudflare Workers
 
-- 一个公开 URL。
-- 一个 QR code 指向该 URL。
-- 无账号。
-- 无真实 AI key。
-- 无后端依赖。
-- 每个评委手机使用自己的浏览器本地数据。
+此副本的 `main` 已连接 Workers Builds。前端与 API 由同一 Worker `pet-food-waste` 提供。[wrangler.jsonc](../../wrangler.jsonc) 指向 `dist/` 和 [worker/index.ts](../../worker/index.ts)，`/api/*` 优先交给 Worker。静态安全响应头来自 [public/_headers](../../public/_headers)。
 
-详细 QR 策略见 [../QR_DEMO_DEPLOYMENT.md](../QR_DEMO_DEPLOYMENT.md)。
+1. 在拉取请求上核对 [EcoPaw checks](TESTING_AND_CI.md) 和必要的手工回归，再合入 `main`。GitHub CI 和 Cloudflare 构建各自运行。
+2. 在合并后提交的检查记录中找到 **Workers Builds: pet-food-waste**，核对提交号、构建结果和 Worker 版本。只有上游同步成功或 CI 通过时，还需另查部署状态。
+3. 打开生产地址，按下方清单验收。自动部署完成后无需再执行手动发布。
 
-## 构建命令
+### 本地预检
 
-```bash
-npm install
-npm run build
+安装依赖后，可以只构建并模拟打包。以下命令不会发布到生产。
+
+```sh
+npm run build:cloudflare
+npx wrangler deploy --dry-run
 ```
 
-静态输出目录：
+需要检查本机 API 时，运行 `npm run dev:cloudflare`。生产 Worker 接收 `POST /api/recognize`、`POST /api/coach` 和 `POST /api/daily-plan`。例行验收只需健康检查与本地模拟功能。
 
-```text
-dist/
-```
+### 手动发布与回滚
 
-部署平台只需要托管 `dist/`。
+仅在需要手动发布时使用 `npm run deploy`。它会重新构建并运行 `wrangler deploy`。先核对当前 Git 提交和 Cloudflare 账户，确认目标是自己的 Worker。配置只指定服务名。新副本部署前请改成自己的服务名并配置对应账户。
 
-## 默认环境
-
-公开 QR demo 推荐：
-
-```bash
-VITE_APP_MODE=demo
-VITE_STATIC_QR_DEMO=true
-VITE_ENABLE_REMOTE_AI=false
-VITE_ENABLE_REAL_OCR=false
-VITE_ENABLE_BARCODE_LOOKUP=false
-```
-
-效果：
-
-- 上传图片走稳定 mock recognition。
-- AI daily rescue plan 走本地规则。
-- 不调用 `/api/*`。
-- 不需要 Google/OpenAI key。
-
-## 每个评委的数据隔离
-
-当前状态存储在当前浏览器：
-
-- `InventoryItem[]`
-- `FoodAction[]`
-- `PetState`
-- 当前 UI 派生状态
-
-不同评委用自己的手机扫码时天然隔离。
-
-如果共用同一台设备：
-
-- 使用 `Clear local data`。
-- 或打开无痕窗口。
-- 或后续实现 query session scoped storage。
+部署前记下当前生产版本和 Git 提交。若新版本异常，在 Cloudflare 的部署记录中选择先前已验收的版本回滚，再修正 `main` 上的问题。回滚后重新核对首页、资源和健康检查。浏览器本地库存不会随服务器回滚。
 
 ## 发布检查清单
 
-- [ ] `npm run build` 通过。
-- [ ] 部署后的 URL 能在手机打开。
-- [ ] Dashboard 默认 demo 数据可见。
-- [ ] Add 页面 mock receipt 可跑通。
-- [ ] 上传图片不会出现 API key 错误，而是进入 stable mock recognition。
-- [ ] AI daily rescue plan 显示本地菜谱步骤和 usage task。
-- [ ] Today mission 行动后 AI daily plan stale task 会同步移除。
-- [ ] Inventory 中 frozen item 显示 `frozen pause`。
-- [ ] 刷新后当前评委本地状态仍存在。
-- [ ] `Clear local data` 只清当前浏览器。
-- [ ] 没有真实密钥进入前端 bundle。
+- [ ] 首页可在手机与桌面打开，脚本与样式文件来自本次构建。
+- [ ] `GET /api/health` 返回 HTTP 200。公开站点预期 `ok` 为 `true`、`mode` 为 `bring-your-own-key`、`operatorAiConfigured` 为 `false`。
+- [ ] 使用空白浏览器资料，购物清单可检查重复项，模拟小票允许编辑后再确认入库。
+- [ ] 冻结或使用食物后，计划与库存同步。刷新后，正常保存的库存仍在。
+- [ ] 前端包中没有服务端密钥。检查[远程 AI 配置](ENVIRONMENT.md)时，避免上传私人照片或小票。
 
-## 回滚
+## 独立静态演示
 
-Hackathon 展示前保留：
-
-- 一个稳定部署链接。
-- 一份本地可运行版本。
-- 一组截图或录屏备用。
-
-如果远程 AI 或外部服务不稳定，保持 `VITE_ENABLE_REMOTE_AI=false`，不要让 QR demo 依赖它。
-
-## 后续远程 AI 版本
-
-如果之后要让 QR demo 使用真实 AI：
-
-- 将 `/api/recognize`、`/api/coach`、`/api/daily-plan` 从 Vite dev middleware 迁移到 serverless functions 或后端服务。
-- API keys 只放服务端环境变量。
-- 前端仍然可以保留浏览器本地库存，避免评委互相干扰。
-- 上线前必须单独做限流、错误兜底和隐私说明。
+只需前端时，按 [QR Demo Deployment](../QR_DEMO_DEPLOYMENT.md) 构建并托管 `dist/`。静态版本使用模拟识别和本地规则，无需 Worker。更换域名后，浏览器不会自动迁移旧站点的库存。

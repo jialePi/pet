@@ -1,102 +1,33 @@
-# QR Demo Deployment
+# QR demo
 
-## Goal
+Use the [live EcoPaw site](https://pet-food-waste.jialepi-apps.workers.dev/) for a quick walkthrough. Visitors can try **Mock receipt** and local daily plans without entering an AI key. The [production Worker](development/DEPLOYMENT.md) also supports optional remote requests.
 
-The hackathon QR code should open one stable static URL. Judges do not need accounts, API keys, or a shared backend.
+## Share a link
 
-## What Each Judge Gets
+1. Open the HTTPS homepage without query parameters or fragments.
+2. Select **Show QR** in the top bar. The browser encodes the page URL locally. Check the displayed address before sharing it.
+3. Scan it from another phone. A `localhost` or `127.0.0.1` link points to the phone itself. Use a public HTTPS address for a roomful of devices.
 
-Every judge receives:
+## Build a separate static demo
 
-- The same frontend version.
-- The same demo code and mock recognition flows.
-- Their own browser-local inventory, pet state, actions, demo date, and AI plan progress.
+Choose this option when the demo must use mock recognition and local planning even if someone changes their AI settings. From the repository root, use Node.js 24 and npm. The following build command uses POSIX shell syntax.
 
-They do not share data with other judges because the MVP stores state in browser local storage through Zustand persist.
-
-## Recommended Mode
-
-Use static QR demo mode:
-
-```bash
-VITE_STATIC_QR_DEMO=true
-VITE_ENABLE_REMOTE_AI=false
-VITE_ENABLE_REAL_OCR=false
+```sh
+npm ci
+VITE_ENABLE_REMOTE_AI=false npm run build
+npm run preview
 ```
 
-In this mode:
+In PowerShell, set `$env:VITE_ENABLE_REMOTE_AI = "false"` before running `npm run build`. Serve only `dist/` at the root of an HTTPS origin. Apply the response headers from [public/_headers](../public/_headers) if your host does not recognize that file. This build needs no API server. The Cloudflare build also writes to `dist/`, so publish the static files before switching modes.
 
-- Image upload accepts files but uses stable mock recognition candidates.
-- AI daily rescue plan uses local rule fallback.
-- No `/api/*` backend is required.
-- No third-party AI key is required.
+## Check the walkthrough
 
-## Deployment Shape
+- Open **Check shopping list**. Enter `spinach`, `2 bags rice` and `ice cream` on separate lines, then select **Check list** and review any duplicate warnings.
+- Select **Mock receipt**, edit a candidate and confirm the batch. In a static build, image selection also produces mock candidates and makes no recognition request.
+- Create a daily plan. Use or freeze an item and check that its completed or frozen task disappears. Reload to confirm the pantry was saved.
 
-The deployable artifact is the Vite static build:
+## Sharing a device
 
-```bash
-npm install
-npm run build
-```
+Inventory, actions, purchase decisions and pet state belong to the browser profile and origin. Tabs on the same origin can share saved pantry data. The demo date and recipe progress are temporary. Use a fresh private browsing session for each visitor and close all private windows between sessions.
 
-The static host should serve `dist/`.
-
-The QR code should point to the deployed app URL, for example:
-
-```text
-https://example-demo-host/pet
-```
-
-The exact host can be GitHub Pages, Vercel, Netlify, Cloudflare Pages, or any static server. The app should not depend on host-specific server functions in QR demo mode.
-
-## Data Isolation
-
-Current isolation:
-
-- Different phones: isolated automatically.
-- Different browsers on the same device: isolated automatically.
-- Same browser and same URL: shared local state.
-
-For a judge’s personal phone, no extra session logic is needed.
-
-If many people use the same shared device, use one of these:
-
-- Click `Clear local data`.
-- Click `Reload demo pantry`.
-- Open an incognito/private window.
-- Future enhancement: add `?session=judge-a` and scope the storage key by session.
-
-## What Not To Use For QR Demo
-
-Do not rely on:
-
-- Vite dev server middleware.
-- `/api/recognize`, `/api/coach`, or `/api/daily-plan`.
-- Real Google/OpenAI keys.
-- Shared backend storage.
-- A single shared browser profile for multiple judges.
-
-## Manual Acceptance Checklist
-
-Before generating the final QR code:
-
-- Static build succeeds.
-- Deployed URL opens on a phone.
-- Dashboard loads demo pantry.
-- Add page mock receipt works.
-- Uploading an image shows stable mock recognition instead of an API error.
-- AI daily rescue plan returns local recipe steps and usage tasks.
-- Today mission and AI daily plan synchronize after a food action.
-- Refresh preserves the judge’s local state.
-- `Clear local data` resets only the current browser.
-
-## Future Remote AI Mode
-
-Remote AI can be added later with serverless functions or a small backend. In that mode:
-
-- API keys stay server-side.
-- `/api/recognize`, `/api/coach`, and `/api/daily-plan` become real deployed endpoints.
-- Browser-local inventory can still remain isolated per judge.
-
-Do not enable remote AI for the stable hackathon QR demo unless the backend is already deployed and tested.
+**Reload demo pantry** replaces the pantry with sample data. **Clear local data** removes pantry data. Neither control is a substitute for **Clear key** in AI settings. Use sample data throughout the walkthrough.

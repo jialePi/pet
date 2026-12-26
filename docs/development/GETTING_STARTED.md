@@ -1,87 +1,31 @@
-# 本地开发启动规范
+# 本地开发
 
-当前项目已经初始化为 Vite + React + TypeScript MVP。
+[开发手册](README.md) · [测试和 CI](TESTING_AND_CI.md) · [部署](DEPLOYMENT.md)
 
-## 当前公开仓库命令
+使用 Node.js 24 和 npm，与仓库的检查环境保持一致。在包含 [package.json](../../package.json) 和锁文件的仓库根目录运行以下命令。
 
-公开 GitHub 最小仓库只保留运行和构建相关脚本：
-
-```bash
-npm install
+```sh
+npm ci
 npm run dev
-npm run typecheck
-npm run lint
-npm run build
 ```
 
-`package.json` 当前不包含 `test`、`test:e2e` 或 `test:watch`，因为测试文件和 E2E 文件未随公开 MVP 推送。
+打开 Vite 在终端打印的本机地址。默认演示可直接用模拟识别和本地计划，不需要账号或密钥。
 
-## 本地完整工作区
+## 跑通一次购物检查
 
-本地工作区仍保留：
+1. 从首页打开 **Check shopping list**，在 **Shopping list** 里分行输入 `spinach`、`2 bags rice` 和 `ice cream`，点击 **Check list**。
+2. 使用示例库存时，菠菜会提示 **Skip purchase**，米会提示 **Reduce quantity**。选一项确认，再到 **Impact** 核对变化。
+3. 在 **Check & Add** 里点 **Mock receipt**，编辑候选数量，确认后到库存页核对。刷新页面，确认保存结果。遇到存储警告时先下载当前会话。
+4. 用 **Next day** 查看任务变化，再用 **Reset to real today** 回到当天。更改演示日期会重新计算任务和宠物状态。回到当天不会撤销已经保存的分数。
 
-- `docs/`
-- `e2e/`
-- `*.test.ts`
-- `*.test.tsx`
-- `vitest.config.ts`
-- `playwright.config.ts`
-- `src/test/`
+## 选择运行方式
 
-这些文件被 `.gitignore` 忽略，避免 hackathon 公开仓库过重。
+| 目的 | 命令 | 核对内容 |
+|---|---|---|
+| 修改 React 界面 | `npm run dev` | 开发服务器与热更新 |
+| 验证静态演示 | `npm run build` 后运行 `npm run preview` | 查看 `dist/`，不提供 Worker 接口 |
+| 联调前端与 Worker | `npm run dev:cloudflare` | 在 Wrangler 打印的本机地址打开 `/api/health` |
 
-如果要恢复测试公开提交，需要同时恢复：
+两种构建都会写入 `dist/`，切换模式后按目标重新构建。若需演示远程 AI，先看[配置与隐私](ENVIRONMENT.md)。本机排查无需上传真实小票或调用模型。
 
-```bash
-npm install -D vitest @testing-library/react @testing-library/user-event @testing-library/jest-dom jsdom @playwright/test
-```
-
-并在 `package.json` 加回：
-
-```json
-{
-  "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:e2e": "playwright test"
-  }
-}
-```
-
-同时从 `.gitignore` 移除测试和 E2E 忽略规则。
-
-## 环境变量
-
-真实 API key 只放在 `.env.local`：
-
-```bash
-cp .env.example .env.local
-```
-
-不要把真实 key 写入 `.env.example`，也不要使用 `VITE_*` 暴露服务端 key。
-
-## 演示模式
-
-演示模式必须稳定：
-
-- 未配置 AI key 时保留 mock receipt/photo 路径。
-- 已配置 `GOOGLE_AI_API_KEY` 时可以使用 AI image recognition、AI coach 和 AI daily plan。
-- demo date 控件用于推进日期，不应修改真实系统时间。
-
-## 开发前检查
-
-最小公开仓库：
-
-```bash
-npm install
-npm run typecheck
-npm run lint
-npm run build
-```
-
-本地完整工作区如果恢复测试依赖后，还应运行：
-
-```bash
-npm test
-npm run test:e2e
-```
+完成修改后按[检查清单](TESTING_AND_CI.md)运行测试。

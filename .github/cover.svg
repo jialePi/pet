@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 244" width="1200" height="244" role="img" aria-labelledby="t">
+  <title id="t">EcoPaw · FOOD WASTE PREVENTION</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2=".45"><stop stop-color="#103a35"/><stop offset="1" stop-color="#246655"/></linearGradient>
+    <pattern id="points" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1" fill="#b7f6c4" opacity=".19"/></pattern>
+    <clipPath id="page"><rect width="1200" height="244" rx="21"/></clipPath>
+  </defs>
+  <g clip-path="url(#page)">
+    <rect width="1200" height="244" fill="url(#sky)"/>
+    <rect x="605" width="595" height="244" fill="url(#points)"/>
+    <circle cx="942" cy="121" r="203" fill="#b7f6c4" opacity=".055"/>
+    <circle cx="942" cy="121" r="178" stroke="#b7f6c4" opacity=".19" fill="none"/>
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+      <g transform="translate(60 67)" fill="#ffcc66"><rect y="5" width="7" height="12" rx="2"/><rect x="12" width="7" height="17" rx="2"/><rect x="24" y="3" width="7" height="14" rx="2"/></g>
+      <text x="109" y="83" font-size="19" font-weight="650" fill="#b7f6c4" letter-spacing="3">FOOD WASTE PREVENTION</text>
+      <text x="55" y="174" fill="#fcfff1" font-size="86" font-weight="750" letter-spacing="-3">EcoPaw</text>
+    </g>
+    <g stroke-linecap="round" stroke-linejoin="round">
+      <path d="M661 216q95-98 210-50t256-21q72-43 113 0v128H661Z" fill="#64be8b" opacity=".16"/>
+      <path d="M713 236q90-69 225-44t275-24v83H713Z" fill="#7ed899" opacity=".21"/>
+      <ellipse cx="944" cy="209" rx="156" ry="15" fill="#113e33" opacity=".75"/>
+      <g transform="translate(944 119)">
+        <path d="M-7-33Q-9-95-61-98Q-61-47-7-33" fill="#ade782" stroke="#173931" stroke-width="5"/>
+        <path d="M-9-36Q-1-108 50-102Q54-46-9-36Z" fill="#77cd75" stroke="#173931" stroke-width="5"/>
+        <path d="M-9-38q9-25 33-42" fill="none" stroke="#36804d" stroke-width="4"/>
+        <path d="M-77-20Q-82-67-65-70Q-51-72-25-47Q4-54 31-45Q60-68 71-63Q82-57 77-16Q110 26 78 63Q55 89 0 89Q-57 89-81 63Q-111 33-77-20Z" fill="#ffdda0" stroke="#143b33" stroke-width="6"/>
+        <path d="M-68-33l3-24 20 18m91 1 20-12 1 23" fill="#ee926c"/>
+        <ellipse cy="55" rx="58" ry="30" fill="#fff4d5"/>
+        <g fill="#223932"><ellipse cx="-34" cy="10" rx="7" ry="10"/><ellipse cx="34" cy="10" rx="7" ry="10"/></g>
+        <g fill="#f09166"><ellipse cx="-52" cy="27" rx="12" ry="6"/><ellipse cx="52" cy="27" rx="12" ry="6"/></g>
+        <path d="M-16 22q7 15 16 2 9 13 16-2M-4 19h8l-4 4z" fill="none" stroke="#223932" stroke-width="4"/>
+        <path d="M-64 85q0-24 22-24 20 0 20 24zm88 0q0-24 22-24 20 0 20 24z" fill="#fff4d5" stroke="#163c31" stroke-width="4"/>
+      </g>
+      <g transform="translate(799 145) rotate(-15)">
+        <path d="M-19-23Q-35-8 0 50Q35-8 19-23Z" fill="#ff9b55" stroke="#133e32" stroke-width="4"/>
+        <path d="M-8-18Q-44-58-19-51L-5-39Q-6-66 8-59Q18-59 10-38Q49-63 14-19Z" fill="#aee27d" stroke="#164332" stroke-width="4"/>
+        <path d="M-15-3h13M10 11H2" stroke="#c75b26" stroke-width="4"/>
+      </g>
+      <g transform="translate(1087 133)">
+        <path d="M0-7q13-9 22-6 29 11 11 52-10 20-32 14-21 7-32-12-20-42 6-54 7-5 25 6Z" fill="#ff8773" stroke="#173931" stroke-width="5"/>
+        <path d="M0-4q5-28-8-39" fill="none" stroke-width="6" stroke="#193f32"/>
+        <path d="M2-20q-3-31 32-28-6 32-32 28" fill="#bcf289" stroke="#173931" stroke-width="4"/>
+      </g>
+      <path transform="translate(741 123) scale(1.3)" d="M0 -10Q1 -1 10 0Q1 1 0 10Q-1 1 -10 0Q-1 -1 0 -10" fill="#ffec82"/>
+      <path transform="translate(839 36) scale(1)" d="M0 -10Q1 -1 10 0Q1 1 0 10Q-1 1 -10 0Q-1 -1 0 -10" fill="#ffec82"/>
+      <path transform="translate(1101 56) scale(1.1)" d="M0 -10Q1 -1 10 0Q1 1 0 10Q-1 1 -10 0Q-1 -1 0 -10" fill="#ffec82"/>
+      <path transform="translate(1146 122) scale(0.7)" d="M0 -10Q1 -1 10 0Q1 1 0 10Q-1 1 -10 0Q-1 -1 0 -10" fill="#ffec82"/>
+    </g>
+  </g>
+</svg>

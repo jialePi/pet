@@ -2,43 +2,18 @@
 
 ## 当前公开仓库结构
 
-公开 GitHub MVP 仓库采用最小结构：
+[本地开发](GETTING_STARTED.md) · [测试和 CI](TESTING_AND_CI.md) · [部署](DEPLOYMENT.md)
 
-```text
-.
-├── .env.example
-├── .gitignore
-├── README.md
-├── index.html
-├── package.json
-├── package-lock.json
-├── vite.config.ts
-├── eslint.config.js
-├── tsconfig.json
-├── tsconfig.app.json
-├── tsconfig.node.json
-└── src/
-    ├── app/
-    ├── components/
-    ├── data/
-    ├── features/
-    ├── lib/
-    ├── types/
-    ├── main.tsx
-    └── styles.css
-```
-
-未公开提交但本地保留：
-
-```text
-docs/
-e2e/
-src/**/*.test.ts
-src/**/*.test.tsx
-src/test/
-vitest.config.ts
-playwright.config.ts
-```
+| 目录或文件 | 用途 |
+|---|---|
+| [src/](../../src/) | React 前端、领域逻辑、单元和组件测试 |
+| [public/](../../public/) | 宠物素材、图标和静态响应头 |
+| [worker/index.ts](../../worker/index.ts) | Cloudflare Worker 的健康检查与 AI 接口 |
+| [wrangler.jsonc](../../wrangler.jsonc) | Worker 入口、资源绑定和非敏感变量 |
+| [vite.config.ts](../../vite.config.ts) | 前端开发服务器和本地 API 中间件 |
+| [vitest.config.ts](../../vitest.config.ts) | jsdom 环境与测试初始化 |
+| [.github/workflows/](../../.github/workflows/) | 质量检查与上游同步 |
+| [docs/](../README.md) | 产品设计、开发手册和验证清单 |
 
 ## 源码目录
 
@@ -46,9 +21,11 @@ playwright.config.ts
 src/
 ├── app/
 │   ├── App.tsx
+│   ├── demoConfig.ts
 │   └── types.ts
 ├── components/
 │   ├── layout/
+│   ├── pet/
 │   └── ui/
 ├── data/
 │   └── demoData.ts
@@ -56,7 +33,8 @@ src/
 │   ├── add-items/
 │   ├── dashboard/
 │   ├── impact/
-│   └── inventory/
+│   ├── inventory/
+│   └── settings/
 ├── lib/
 │   ├── ai/
 │   ├── dates/
@@ -66,6 +44,7 @@ src/
 │   ├── purchase-guard/
 │   ├── recognition/
 │   └── storage/
+├── test/
 └── types/
     └── domain.ts
 ```
@@ -80,75 +59,38 @@ src/
 
 ### `lib/planning`
 
-负责从库存、行动历史和 demo 日期生成计划：
-
-- 输入 `InventoryItem[]`、`FoodAction[]`、`today`。
-- 输出 `PlanItem[]`。
-- 只规划 `active` 食物。
-- 不读写浏览器存储。
-- 不依赖 React。
+[generatePlan](../../src/lib/planning/planning.ts) 根据库存、行动历史和演示日期生成计划。仅考虑 `active` 食物，跳过当天已完成的任务。返回对象中的 `today`、`week`、`review` 都是 `PlanItem[]`。算法不依赖 React，也不读写浏览器存储。
 
 ### `lib/ai`
 
-负责 AI coach 和 AI daily plan 的数据契约：
-
-- AI daily plan 是临时执行层，不是 source of truth。
-- AI daily plan 只接收当前 active items 和 Today missions。
-- 客户端必须重新归一化 AI 返回结果，移除不存在或已不可用的 item task。
+AI 每日计划根据当前可用食物和当天任务提出建议。库存仍以本机保存的记录为准。客户端会重新核对返回结果，移除引用已用完或已冻结食物的任务。
 
 ### `lib/pet-state`
 
-负责宠物状态计算：
-
-- 输入当前宠物状态、行动历史、库存风险和日期。
-- 输出新宠物状态。
-- `frozen` 食物不应让宠物进入 hungry。
+根据当前宠物状态、行动历史、库存风险和日期计算新状态。`frozen` 食物不应让宠物进入 `hungry`。
 
 ### `lib/recognition`
 
-负责识别 schema、mock candidates、AI 结果归一化：
-
-- mock 小票/照片候选。
-- AI image recognition 输出归一化。
-- 数量/单位后处理，例如 `3L` -> `3 l`，`2 x 500g` -> `2 item` with notes。
+提供小票和食物照片的模拟候选，校验识别结果并统一数量与单位。例如两盒各 500 克的商品按件数记录，并在备注里保留单件规格。
 
 ### `lib/storage`
 
-负责 Zustand 持久化和库存动作：
-
-- local storage persistence。
-- demo seed。
-- `applyInventoryAction` 负责 partial use、used、frozen、shared、discarded 的状态迁移。
+使用 Zustand 管理演示初始数据和本地保存。`applyInventoryAction` 处理部分使用、用完、冻结、分享和丢弃。存储失败时保留本次会话，处理方式见[状态与存储](STATE_AND_STORAGE.md)。
 
 ### `types/domain.ts`
 
-集中定义跨模块共享类型。类型应和 [../DATA_MODEL.md](../DATA_MODEL.md) 同步。
+集中定义跨模块共享类型，变更时同步更新[数据模型](../DATA_MODEL.md)。
 
-## 禁止的耦合
+## 模块依赖
 
-- UI 组件直接调用 OCR provider SDK。
-- 计划算法直接读取浏览器存储。
-- 宠物组件直接修改库存。
-- AI 直接修改库存或 mission 权威状态。
-- 食品安全判断散落在多个组件中。
+- 界面通过应用逻辑发起识别，供应商调用留在服务端。
+- 宠物组件和 AI 建议不能直接修改库存或行动记录。
+- 统一维护食品安全提示，避免多个组件各自作出判断。
 
 ## 文件命名
 
-- React 组件：`PascalCase.tsx`
-- pure utility：`camelCase.ts`
-- tests：`*.test.ts` 或 `*.test.tsx`
-- E2E：`*.spec.ts`
+React 组件用 `PascalCase.tsx`，工具函数用 `camelCase.ts`，测试用 `*.test.ts` 或 `*.test.tsx`。
 
 ## 公开仓库维护规则
 
-如果继续保持最小公开仓库：
-
-- 不提交 `docs/`、`e2e/`、测试文件或本地结果文件。
-- README 只描述运行和核心功能。
-- `package.json` 不应包含不存在的测试脚本。
-
-如果转为完整工程仓库：
-
-- 同步恢复测试文件、测试配置、测试依赖和 CI。
-- 更新 `.gitignore`。
-- 更新 README 的质量检查命令。
+功能变更应同步维护相关文档、验证命令和测试。临时构建、个人库存、密钥和本地测试报告请留在仓库之外。
